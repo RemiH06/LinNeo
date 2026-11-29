@@ -57,13 +57,13 @@ SPECIES = {
            "commonNamesLanguages": ["de", "en", "es", "pt"], "iucn": "NT",
            "synonyms": ["Felis onca"],
            "images": 2, "sounds": 1, "texts": ["summary", "reference"],
-           "countries": {"MX": "native", "BR": "native"}},
+           "countries": {"MX": 6616, "BR": 97445}},
     LEO: {"commonNames": ["lion"], "commonNamesLanguages": ["en"], "iucn": "VU",
-          "images": 1, "sounds": 0, "texts": ["summary"], "countries": {"KE": "native"}},
+          "images": 1, "sounds": 0, "texts": ["summary"], "countries": {"KE": 120}},
     MINOR: {"commonNames": [], "commonNamesLanguages": [], "iucn": None,
             "images": 0, "sounds": 0, "texts": ["reference"], "countries": {}},
     ROBUR: {"commonNames": ["pedunculate oak"], "commonNamesLanguages": ["en"], "iucn": "LC",
-            "images": 0, "sounds": 0, "texts": ["description"], "countries": {"FR": "native"}},
+            "images": 0, "sounds": 0, "texts": ["description"], "countries": {"FR": 3}},
 }
 CONTINENT = {"MX": "North America", "BR": "South America", "KE": "Africa", "FR": "Europe"}
 
@@ -138,10 +138,11 @@ def load_fixture(driver):
             driver.execute_query("""MATCH (s:Taxon {taxonID: $k})
                 CREATE (s)-[:HAS_DESCRIPTION]->(:Description {type: $type, text: 'texto', lang: 'en'})""",
                 k=key, type=kind)
-        for code, means in sp["countries"].items():
+        for code, n in sp["countries"].items():
             driver.execute_query("""MATCH (s:Taxon {taxonID: $k}), (c:Country {key: $code})
-                CREATE (s)-[:FOUND_IN {establishment_means: $means}]->(c)""",
-                k=key, code=code, means=means)
+                CREATE (s)-[:FOUND_IN {records: $n, observations: $n, specimens: 0,
+                                       inaturalist: $n / 2, ebird: 0, status: ''}]->(c)""",
+                k=key, code=code, n=n)
     driver.execute_query("CALL db.awaitIndexes(60)")
 
 
@@ -184,6 +185,8 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((len(s["media"]), len(s["descriptions"]), len(s["distribution"])),
                          (3, 2, 2))
         self.assertEqual(sorted(s["continents"]), ["North America", "South America"])
+        self.assertEqual([(d["country"], d["records"]) for d in s["distribution"]],
+                         [("BR", 97445), ("MX", 6616)])   # de más a menos registros
         rel = s["relatives"]
         self.assertEqual((rel["parent"]["key"], rel["grandparent"]["key"]), (2435194, 9703))
         self.assertEqual([x["key"] for x in rel["siblings"]], [LEO])

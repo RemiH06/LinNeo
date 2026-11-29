@@ -184,18 +184,24 @@ def media(con):
 
 
 def geography(con):
+    """País por especie (RF-09): solo donde GBIF tiene registros, con su desglose.
+
+    WCVP no crea países: anota nativa/introducida en plantas donde ya hay registros.
+    Si dos filas de WCVP caen en el mismo nodo (un sinónimo y su aceptado), gana nativa.
+    """
     mapping = (REPO / "pipeline" / "country_continent.csv").as_posix()
     con.execute(f"""
         CREATE TEMP TABLE distribution AS
-        SELECT d.* FROM {enriched('distribution')} d
-        LEFT JOIN {gbif.values(gbif.ESTABLISHMENT)} e(means, priority)
-               ON d.establishment_means = e.means
-        LEFT JOIN {gbif.values(gbif.IUCN)} i(status, code, severity)
-               ON d.conservation_status = i.status
-        QUALIFY row_number() OVER (PARTITION BY d.taxonID, d.country_key
-                                   ORDER BY {OWN.replace('taxonID', 'd.taxonID')} DESC,
-                                            e.priority DESC NULLS LAST,
-                                            i.severity DESC NULLS LAST) = 1
+        SELECT o.taxonID, o.country_key, sum(o.records) AS records,
+               sum(o.observations) AS observations, sum(o.specimens) AS specimens,
+               sum(o.inaturalist) AS inaturalist, sum(o.ebird) AS ebird,
+               coalesce(any_value(w.status), '') AS status
+        FROM {enriched('occurrences')} o
+        LEFT JOIN (SELECT taxonID, country_key,
+                          CASE WHEN bool_or(status = 'native') THEN 'native' ELSE 'introduced' END
+                              AS status
+                   FROM {enriched('wcvp')} GROUP BY ALL) w USING (taxonID, country_key)
+        GROUP BY o.taxonID, o.country_key
     """)
     con.execute(f"""
         CREATE TEMP TABLE countries AS
@@ -210,8 +216,10 @@ def geography(con):
     copy(con, """SELECT country_key AS ":START_ID(Country)", continent AS ":END_ID(Continent)",
                  'PART_OF' AS ":TYPE" FROM countries""", "rel_part_of")
     copy(con, """SELECT taxonID AS ":START_ID(Taxon)", country_key AS ":END_ID(Country)",
-                 establishment_means, occurrence_status, conservation_status, conservation_code,
-                 'FOUND_IN' AS ":TYPE" FROM distribution""", "rel_found_in")
+                 records AS "records:long", observations AS "observations:long",
+                 specimens AS "specimens:long", inaturalist AS "inaturalist:long",
+                 ebird AS "ebird:long", status, 'FOUND_IN' AS ":TYPE" FROM distribution""",
+         "rel_found_in")
 
 
 def main():

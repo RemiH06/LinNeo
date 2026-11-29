@@ -8,7 +8,7 @@ resuelva a su nodo.
 import html
 import re
 
-from config import BACKBONE
+from config import BACKBONE, DATA
 
 TAG = re.compile(r"<[^>]+>")
 SPACE = re.compile(r"\s+")
@@ -31,9 +31,6 @@ IUCN = {
     "regionally extinct": ("RE", 6), "extinct in the wild": ("EW", 7), "extinct": ("EX", 8),
     "data deficient": ("DD", 0), "not evaluated": ("NE", 0), "not applicable": ("NA", 0),
 }
-# Al colapsar (especie, país) repetidos gana el origen más "propio".
-ESTABLISHMENT = {"native": 6, "naturalised": 5, "invasive": 4, "introduced": 3,
-                 "uncertain": 2, "managed": 1}
 
 
 def clean_text(value):
@@ -116,27 +113,12 @@ TYPES = f"""(
 _DISTRIBUTION = f"""(
     SELECT trim(d.taxonID) AS species_key, upper(trim(coalesce(d.countryCode, ''))) AS country,
            trim(coalesce(d.locality, '')) AS locality,
-           lower(trim(coalesce(d.establishmentMeans, ''))) AS establishment_means,
-           lower(trim(coalesce(d.occurrenceStatus, ''))) AS occurrence_status,
            lower(trim(coalesce(d.threatStatus, ''))) AS threat,
-           coalesce(i.code, '') AS code, coalesce(i.severity, 0) AS severity,
-           coalesce(e.priority, 0) AS priority
+           coalesce(i.code, '') AS code, coalesce(i.severity, 0) AS severity
     FROM {tsv('Distribution')} d
     LEFT JOIN {values(IUCN)} i(status, code, severity)
            ON lower(trim(d.threatStatus)) = i.status
-    LEFT JOIN {values(ESTABLISHMENT)} e(means, priority)
-           ON lower(trim(d.establishmentMeans)) = e.means
     WHERE TRY_CAST(trim(d.taxonID) AS BIGINT) IS NOT NULL
-)"""
-
-# Una fila por (especie, país).
-DISTRIBUTION = f"""(
-    SELECT species_key, country AS country_key, establishment_means, occurrence_status,
-           threat AS conservation_status, code AS conservation_code
-    FROM {_DISTRIBUTION}
-    WHERE country <> ''
-    QUALIFY row_number() OVER (PARTITION BY species_key, country
-                               ORDER BY priority DESC, severity DESC, establishment_means) = 1
 )"""
 
 # Evaluación global de IUCN (locality = 'Global'); si hay varias, la peor.
@@ -145,4 +127,17 @@ CONSERVATION = f"""(
     FROM {_DISTRIBUTION}
     WHERE locality = 'Global' AND threat <> ''
     QUALIFY row_number() OVER (PARTITION BY species_key ORDER BY severity DESC, threat) = 1
+)"""
+
+
+# Registros por especie y país de la SQL download (fetchers/gbif_occurrences_fetcher.py).
+# specieskey es la llave del backbone: se casa por ID.
+OCCURRENCES = f"""(
+    SELECT specieskey AS species_key, upper(countrycode) AS country_key,
+           TRY_CAST(n AS BIGINT) AS records, TRY_CAST(obs AS BIGINT) AS observations,
+           TRY_CAST(esp AS BIGINT) AS specimens, TRY_CAST(inat AS BIGINT) AS inaturalist,
+           TRY_CAST(ebird AS BIGINT) AS ebird
+    FROM read_csv('{(DATA / "gbif_occurrences" / "occurrence_counts.tsv").as_posix()}', delim='	',
+                  header=true, quote='', escape='', all_varchar=true)
+    WHERE TRY_CAST(specieskey AS BIGINT) IS NOT NULL AND length(countrycode) = 2
 )"""

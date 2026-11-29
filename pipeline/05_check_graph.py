@@ -35,6 +35,25 @@ def main():
             "MATCH (p:Phylum)-[:HAS_CHILD*]->(f:Family {name: 'Cepolidae'}) "
             "RETURN count(DISTINCT p.name) + count(DISTINCT f)", 4),
     }
+    # Distribución (RF-09): especies conocidas con países plausibles. Porcentajes de registros
+    # redondeados, para que no dependan de la descarga exacta.
+    share = ("MATCH (:Taxon {{taxonID: {key}}})-[f:FOUND_IN]->()-[:PART_OF]->(c) "
+             "RETURN toInteger(100.0 * sum(CASE WHEN c.name IN {where} THEN f.records ELSE 0 END)"
+             " / sum(f.records) >= {pct})")
+    checks.update({
+        "jaguar en MX y BR": ("MATCH (:Taxon {taxonID: 5219426})-[:FOUND_IN]->(c) "
+                              "WHERE c.key IN ['MX', 'BR'] RETURN count(c)", 2),
+        "jaguar: 99 % de registros en América": (
+            share.format(key=5219426, where="['North America', 'South America']", pct=99), True),
+        "petirrojo: 95 % en Europa, Asia y África": (
+            share.format(key=2492462, where="['Europe', 'Asia', 'Africa']", pct=95), True),
+        "roble: nativo en DE, introducido en US": (
+            "MATCH (:Taxon {taxonID: 2878688})-[f:FOUND_IN]->(c) WHERE c.key IN ['DE', 'US'] "
+            "RETURN collect(c.key + ':' + f.status) = ['DE:native', 'US:introduced'] OR "
+            "collect(c.key + ':' + f.status) = ['US:introduced', 'DE:native']", True),
+        "ningún FOUND_IN sin registros": ("MATCH ()-[f:FOUND_IN]->() WHERE NOT f.records > 0 "
+                                          "RETURN count(f)", 0),
+    })
     # Los conteos precalculados de Biota cubren todas las especies (aggregates.py).
     checks["speciesCount de Biota"] = ("MATCH (b:Biota) RETURN b.speciesCount",
                                        expected["species"])

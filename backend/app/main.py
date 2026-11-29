@@ -23,7 +23,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from . import db, queries
 
-API_VERSION = "2.8.0"
+API_VERSION = "2.9.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]

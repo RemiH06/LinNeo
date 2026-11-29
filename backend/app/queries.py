@@ -226,10 +226,11 @@ def species_detail(key):
                          RETURN m {type: m.media_type, .url, .title, .creator, .license,
                                    source: m.source_name, .source_url, .preview, .duration} } AS media,
                COLLECT { MATCH (s)-[f:FOUND_IN]->(c)
-                         RETURN {country: c.key, establishment_means: f.establishment_means,
-                                 occurrence_status: f.occurrence_status,
-                                 conservation_status: f.conservation_status,
-                                 conservation_code: f.conservation_code} } AS distribution,
+                         WITH c, f ORDER BY f.records DESC, c.key
+                         RETURN {country: c.key, records: f.records,
+                                 observations: f.observations, specimens: f.specimens,
+                                 inaturalist: f.inaturalist, ebird: f.ebird,
+                                 status: f.status} } AS distribution,
                COLLECT { MATCH (s)-[:FOUND_IN]->()-[:PART_OF]->(k) RETURN DISTINCT k.name }
                    AS continents
     """, key=key)

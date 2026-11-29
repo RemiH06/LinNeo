@@ -41,16 +41,6 @@ export const api = {
     return get(`/map/country/${encodeURIComponent(code)}?${qs}`)
   },
 }
-// Paleta y etiquetas de los tipos de presencia (establishment_means)
-export const ESTABLISHMENT = {
-  native:      { color: '#00E8D8', label: 'Nativo' },
-  introduced:  { color: '#F0C000', label: 'Introducido' },
-  naturalised: { color: '#00F090', label: 'Naturalizado' },
-  invasive:    { color: '#F04050', label: 'Invasor' },
-  managed:     { color: '#8060FF', label: 'Manejado/cautiverio' },
-  uncertain:   { color: '#7090C0', label: 'Incierto' },
-  '':          { color: '#4D8FFF', label: 'Presente (sin clasificar)' },
-}
 // Estados IUCN: codigo -> {label, color}
 export const IUCN = {
   LC: { label: 'Preocupación menor', color: '#00F090' },

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, IUCN, ESTABLISHMENT } from '../api/client'
+import { api, IUCN } from '../api/client'
 import { licenseName, sourceName, thumb, webUrl } from '../api/media'
 import { habitEs } from '../api/habit'
 import { isoToName } from '../geo/countries'
@@ -65,6 +65,31 @@ function Kinship({ species, card, rel }) {
         )}
       </div>
     </section>
+  )
+}
+
+// Distribución (RF-09): países de más a menos registros, con la fuente que domina
+// (más de la mitad) y, en plantas, el estado de WCVP.
+const COUNTRIES_SHOWN = 15
+const STATUS_ES = { native: 'nativa', introduced: 'introducida' }
+const fmt = (n) => (n ?? 0).toLocaleString('es-MX')
+function mainSource(d) {
+  const half = d.records / 2
+  if (d.inaturalist > half) return 'sobre todo iNaturalist'
+  if (d.ebird > half) return 'sobre todo eBird'
+  if (d.specimens > half) return 'sobre todo ejemplares de colección'
+  if (d.observations > half) return 'sobre todo observaciones'
+  return null
+}
+function countryItem(d) {
+  const source = mainSource(d)
+  return (
+    <li key={d.country}>
+      {isoToName(d.country) || d.country}
+      <span> · {fmt(d.records)} {d.records === 1 ? 'registro' : 'registros'}</span>
+      {source && <span> · {source}</span>}
+      {STATUS_ES[d.status] && <span> · {STATUS_ES[d.status]}</span>}
+    </li>
   )
 }
 
@@ -242,18 +267,17 @@ export default function SpeciesDetail({ speciesKey }) {
           {countries.length > 0 ? (
             <>
               <MarginMap countries={countries} />
-              <ul className="sp-countries">
-                {dist.map((d, i) => {
-                  const est = d.establishment_means && ESTABLISHMENT[d.establishment_means]?.label
-                  return (
-                    <li key={`${d.country}${i}`}>
-                      {isoToName(d.country) || d.country}
-                      {est && <span> · {est.toLowerCase()}</span>}
-                      {d.conservation_code && d.conservation_code !== 'NE' && <span> · {IUCN[d.conservation_code]?.label.toLowerCase() || d.conservation_code}</span>}
-                    </li>
-                  )
-                })}
-              </ul>
+              <ul className="sp-countries">{dist.slice(0, COUNTRIES_SHOWN).map(countryItem)}</ul>
+              {dist.length > COUNTRIES_SHOWN && (
+                <details className="sp-names-other">
+                  <summary>Otros {dist.length - COUNTRIES_SHOWN} países</summary>
+                  <ul className="sp-countries">{dist.slice(COUNTRIES_SHOWN).map(countryItem)}</ul>
+                </details>
+              )}
+              <p className="margin-note">
+                Registros en GBIF por país (incluyen iNaturalist y eBird)
+                {dist.some((d) => d.status) && '; nativa o introducida según WCVP (Kew)'}.
+              </p>
             </>
           ) : <p className="margin-note">Sin datos de distribución.</p>}
 

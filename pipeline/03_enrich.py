@@ -19,8 +19,33 @@ def csv(path):
             "quote='\"', escape='\"', max_line_size=30000000)")
 
 
+def wcvp(name):
+    return (f"read_csv('{(DATA / 'wcvp' / name).as_posix()}', delim='|', header=true, quote='', "
+            "escape='', all_varchar=true)")
+
+
+# WCVP (fetchers/wcvp_fetcher.py) por especie y país: nativa si lo es en alguna región TDWG
+# del país, si no introducida. Las infraespecies suben a su especie (género + epíteto); sin
+# híbridos, extintas ni dudosas. La llave es el nombre: se casa por nombre dentro de Plantae.
+WCVP = f"""(
+    SELECT n.species_name AS species_key, m.iso AS country_key,
+           CASE WHEN min(d.introduced) = '0' THEN 'native' ELSE 'introduced' END AS status
+    FROM {wcvp('wcvp_distribution.csv')} d
+    JOIN (SELECT plant_name_id, genus || ' ' || species AS species_name
+          FROM {wcvp('wcvp_names.csv')}
+          WHERE taxon_status = 'Accepted' AND coalesce(species, '') <> ''
+            AND coalesce(genus_hybrid, '') = '' AND coalesce(species_hybrid, '') = '') n
+         USING (plant_name_id)
+    JOIN read_csv('{(DATA / 'wcvp' / 'wgsrpd_l3_iso.csv').as_posix()}', header=true,
+                  all_varchar=true) m ON m.l3 = d.area_code_l3
+    WHERE d.extinct = '0' AND d.location_doubtful = '0'
+    GROUP BY 1, 2
+)"""
+
+
 # route: wiki_url (título en source_url), wiki_name (título = nombre de la llave),
-# wikidata (item), name (nombre con contexto de reino), id (la llave ya es de GBIF).
+# wikidata (item), name (nombre de la llave vieja de GBIF, con contexto de reino),
+# sciname (la llave es el nombre científico), id (la llave ya es de GBIF).
 SOURCES = [
     ("wikipedia", csv("descriptions/wikipedia_descriptions.csv"), "wiki_url", None),
     ("wikimedia", csv("images/wikimedia_images.csv"), "wiki_name", None),
@@ -34,7 +59,8 @@ SOURCES = [
     ("gbif_types", gbif.TYPES, "id", None),
     ("gbif_vernacular_es", gbif.VERNACULAR_ES, "id", None),
     ("conservation", gbif.CONSERVATION, "id", None),
-    ("distribution", gbif.DISTRIBUTION, "id", None),
+    ("occurrences", gbif.OCCURRENCES, "id", None),
+    ("wcvp", WCVP, "sciname", "Plantae"),
 ]
 
 
@@ -79,9 +105,10 @@ def build_queries(con, source, route, kingdom):
         "wiki_name": ("w.gbif", "LEFT JOIN wd_title w ON w.title = replace(b.name, ' ', '_')"),
         "wikidata": ("w.gbif", "LEFT JOIN wd_gbif w ON w.item = s.wikidata_id"),
         "name": ("NULL::BIGINT", ""),
+        "sciname": ("NULL::BIGINT", ""),
         "id": ("s.k", ""),
     }[route]
-    name = "NULL::VARCHAR" if route == "id" else "b.name"
+    name = {"id": "NULL::VARCHAR", "sciname": "s.qkey"}.get(route, "b.name")
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE q AS
         SELECT s.qkey, {gbif[0]} AS gbif, {name} AS name, {context}::VARCHAR AS kingdom
