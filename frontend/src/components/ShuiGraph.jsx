@@ -9,8 +9,9 @@ import { kingdomInk, domainColors } from '../theme/kingdomColor'
   muestra su nombre al acercar o al pasar encima. Aristas en filete.
   - data: { nodes:[{id,name,rank,key,kingdom}], links:[{source,target}], center, kingdom }
   - onFocus(node | null): recentrar (null = volver a Biota). onOpenSpecies(key).
-  Puntero unificado (mouse y toque). La rueda acerca solo con Ctrl, para no
-  secuestrar el scroll de la página; los botones de abajo hacen lo mismo.
+  - controls: nodos extra al inicio del grupo de zoom (el cambio a 3D).
+  Puntero unificado (mouse y toque). La rueda y el pellizco acercan; los botones
+  de abajo hacen lo mismo.
 */
 const LEVEL1_LABELS = 60   // con más hijos que esto, el primer nivel también se vuelve puntos
 const ZOOM_LABELS = 1.6    // a partir de este zoom se rotula todo
@@ -19,7 +20,7 @@ function cssVar(name) {
   return getComputedStyle(document.body).getPropertyValue(name).trim()
 }
 
-export default function ShuiGraph({ data, onFocus, onOpenSpecies }) {
+export default function ShuiGraph({ data, onFocus, onOpenSpecies, controls: extra }) {
   const canvasRef = useRef(null)
   const wrapRef = useRef(null)
   const apiRef = useRef({})
@@ -268,6 +269,7 @@ export default function ShuiGraph({ data, onFocus, onOpenSpecies }) {
           aria-label={`Grafo centrado en ${centerName || 'Biota'}; la lista de abajo tiene los mismos enlaces.`} />
       </div>
       <div className="graph-zoom" role="group" aria-label="Zoom del grafo">
+        {extra}
         <button type="button" className="ctl" onClick={() => apiRef.current.zoomIn?.()}>Acercar</button>
         <button type="button" className="ctl" onClick={() => apiRef.current.zoomOut?.()}>Alejar</button>
         <button type="button" className="ctl" onClick={() => apiRef.current.reset?.()}>Encuadrar</button>

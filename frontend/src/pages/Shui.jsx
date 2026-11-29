@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, lazy, Suspense } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { thumb } from '../api/media'
@@ -23,6 +23,14 @@ const RANK_ES = {
 }
 const DEFAULT_KINGDOMS = ['Animalia', 'Plantae', 'Fungi']
 const LIST_MAX = 40  // hijos listados bajo el grafo; el resto está en la lámina
+
+// Grafo 3D (RF-08): Three.js en un chunk aparte. Si el chunk no baja, la página
+// recibe un componente que solo avisa el fallo y vuelve al 2D.
+const ShuiGraph3D = lazy(() => import('../components/ShuiGraph3D').catch(() => ({
+  default: function Fallo({ onFail }) { useEffect(() => { onFail?.() }, [onFail]); return null },
+})))
+const VIEW_KEY = 'linneo.grafo'   // '3d' | '2d', por navegador
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) === '3d' } catch { return false } }
 
 // { dominio: [reinos] } a partir de los nodos y aristas reales del grafo inicial.
 function deriveDomainGroups(full) {
@@ -60,6 +68,13 @@ export default function Shui() {
   const [kingdoms, setKingdoms] = useState([])
   const [activeKingdoms, setActiveKingdoms] = useState(new Set())
   const [domainGroups, setDomainGroups] = useState([])
+  const [view3d, setView3d] = useState(readView)
+  const [fail3d, setFail3d] = useState(false)
+  function toggle3d(on = !view3d) {
+    setView3d(on); setFail3d(false)
+    try { localStorage.setItem(VIEW_KEY, on ? '3d' : '2d') } catch { /* sin almacenamiento: solo esta visita */ }
+  }
+  const onFail3d = useRef(() => { setView3d(false); setFail3d(true) }).current
 
 
   const [examples, setExamples] = useState([])
@@ -174,6 +189,7 @@ export default function Shui() {
     { key: 'r', label: 'Reiniciar el grafo y los reinos', run: resetAll },
     { key: 'e', label: 'Otros ejemplos al azar', run: reloadExamples },
     { key: 'l', label: 'Abrir la lámina del taxón centrado', run: () => focusNode && navigate(hrefOf(focusNode)) },
+    { key: 'd', label: 'Cambiar el grafo entre 2D y 3D', run: () => toggle3d() },
   ])
 
   // Primer nivel del grafo, para la lista navegable de abajo.
@@ -227,7 +243,17 @@ export default function Shui() {
           </div>
 
           <div className="home-graph">
-            {graphData && <ShuiGraph data={graphData} onFocus={focusOn} onOpenSpecies={(k) => navigate(`/species/${k}`)} />}
+            {graphData && (() => {
+              const props = {
+                data: graphData, onFocus: focusOn, onOpenSpecies: (k) => navigate(`/species/${k}`),
+                controls: <button type="button" className="ctl" aria-pressed={view3d} onClick={() => toggle3d()}>En 3D</button>,
+              }
+              return view3d
+                ? <Suspense fallback={<div className="graph-loading"><LoadingSpinner inline={false} label="Abriendo el grafo en 3D" /></div>}>
+                    <ShuiGraph3D {...props} onFail={onFail3d} />
+                  </Suspense>
+                : <ShuiGraph {...props} />
+            })()}
             {(initialLoading || focusLoading) && (
               <div className="graph-loading">
                 <LoadingSpinner inline={false} timeText={formatElapsed((focusLoading ? focusTimer : initialTimer).elapsedMs)} />
@@ -235,8 +261,14 @@ export default function Shui() {
             )}
           </div>
           <p className="graph-hint">
-            <span className="hint-mouse">Haz clic en un nombre para centrar el grafo en él; la rueda acerca y aleja.</span>
-            <span className="hint-touch">Toca un nombre para centrar el grafo en él; pellizca para acercar.</span>
+            {view3d ? <>
+              <span className="hint-mouse">Arrastra para girar; haz clic en un nombre o un punto para centrar el grafo en él; la rueda acerca y aleja.</span>
+              <span className="hint-touch">Arrastra para girar; toca un nombre o un punto para centrar el grafo en él; pellizca para acercar.</span>
+            </> : <>
+              <span className="hint-mouse">Haz clic en un nombre para centrar el grafo en él; la rueda acerca y aleja.</span>
+              <span className="hint-touch">Toca un nombre para centrar el grafo en él; pellizca para acercar.</span>
+            </>}
+            {fail3d && <span> Este navegador no pudo abrir el grafo en 3D; queda en 2D.</span>}
           </p>
 
           {level1.length > 0 && (

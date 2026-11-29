@@ -86,7 +86,31 @@ body {
   font-variant-numeric: oldstyle-nums;
   transition: background-color var(--t-base) var(--ease-out), color var(--t-base) var(--ease-out);
 }
-body::after { content: none; display: none; }   /* fondos de los temas viejos */
+/* Silueta de Haeckel por reino (RF-07; scripts/haeckel.py): blanco con la figura en el
+   alfa, teñida con la tinta del reino. Solo en el margen izquierdo y solo cuando cabe
+   fuera del folio (1080 px de texto): nunca queda bajo un texto, así no toca contraste.
+   Bacteria, Archaea, Viruses e incertae sedis no tienen lámina en Kunstformen. */
+[data-kingdom="Animalia"]  { --k-haeckel: url(/haeckel/animalia.webp); }
+[data-kingdom="Plantae"]   { --k-haeckel: url(/haeckel/plantae.webp); }
+[data-kingdom="Fungi"]     { --k-haeckel: url(/haeckel/fungi.webp); }
+[data-kingdom="Chromista"] { --k-haeckel: url(/haeckel/chromista.webp); }
+[data-kingdom="Protozoa"]  { --k-haeckel: url(/haeckel/protozoa.webp); }
+body::after { content: none; display: none; }
+@media (min-width: 1400px) {
+  /* Solo los reinos con lámina: sin máscara, la capa sería un rectángulo de tinta. */
+  body:is([data-kingdom="Animalia"], [data-kingdom="Plantae"], [data-kingdom="Fungi"],
+          [data-kingdom="Chromista"], [data-kingdom="Protozoa"])::after {
+    content: ''; display: block; position: fixed; z-index: -1; pointer-events: none;
+    left: 16px; bottom: 24px;
+    width: calc((100vw - 1080px) / 2 - 40px); height: min(210px, 32vh);
+    background: var(--k-ink);
+    -webkit-mask: var(--k-haeckel) left bottom / contain no-repeat;
+    mask: var(--k-haeckel) left bottom / contain no-repeat;
+    opacity: .3;
+  }
+  body.dark[data-kingdom]::after { opacity: .35; }
+}
+@media print { body::after { display: none !important; } }
 
 /* Fondo (RF-07): una capa fija del pigmento del reino recortada por una textura en
    grises pre-renderizada (scripts/texturas.py). De día, manchas de papel viejo; de
