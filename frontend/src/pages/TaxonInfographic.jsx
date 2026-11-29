@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, IUCN } from '../api/client'
 import { thumb } from '../api/media'
 import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
 import { kingdomInk } from '../theme/kingdomColor'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import LoadingSpinner from '../components/LoadingSpinner'
 import SiteHeader from '../components/SiteHeader'
@@ -46,13 +45,12 @@ function Bars({ rows, label, color }) {
 export default function TaxonInfographic() {
   const { key } = useParams()
   const navigate = useNavigate()
-  const { dark, toggle: toggleTheme } = useTheme()
+  const { dark } = useTheme()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const timer = useElapsedTimer()
   useSetKingdom(data?.kingdom)
-  useKeyboardShortcuts({ navigate, toggleTheme })
 
   useEffect(() => {
     let alive = true

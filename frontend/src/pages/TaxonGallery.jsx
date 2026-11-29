@@ -1,10 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { thumb } from '../api/media'
-import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import LoadingSpinner from '../components/LoadingSpinner'
 import SiteHeader from '../components/SiteHeader'
@@ -89,7 +87,6 @@ function BigImage({ src }) {
 export default function TaxonGallery() {
   const { key } = useParams()
   const navigate = useNavigate()
-  const { toggle: toggleTheme } = useTheme()
   const [data, setData] = useState(null)
   const [pages, setPages] = useState([])
   const [loading, setLoading] = useState(true)
@@ -100,7 +97,6 @@ export default function TaxonGallery() {
   const wrapRef = useRef(null)
   const { cols, cell } = useCells(wrapRef)
   useSetKingdom(data?.kingdom)
-  useKeyboardShortcuts({ navigate, toggleTheme })
 
   const norm = (list) => list.map((c) => ({ ...c, imageList: c.images?.length ? c.images.slice(0, 5) : (c.image ? [c.image] : []) }))
     .map((c) => ({ ...c, imageCount: c.imageList.length }))

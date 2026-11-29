@@ -8,12 +8,11 @@ export default defineConfig({
     port: 5135,
     strictPort: true,
     // Proxy a la API para evitar problemas de CORS en desarrollo
+    // LINNEO_PROD=http://localhost:8036: la API de producción por túnel (Caddy ya quita /api).
     proxy: {
-      '/api': {
-        target: 'http://localhost:8035',
-        changeOrigin: true,
-        rewrite: (p) => p.replace(/^\/api/, ''),
-      },
+      '/api': process.env.LINNEO_PROD
+        ? { target: process.env.LINNEO_PROD, changeOrigin: true }
+        : { target: 'http://localhost:8035', changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
     },
   },
 })

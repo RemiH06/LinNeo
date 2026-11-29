@@ -242,23 +242,20 @@ def lineage(key):
 
 
 def relatives(key, limit=40):
-    """Padre y abuelo de una especie, con sus hermanos (para el grafo de la ficha).
-
-    Los nombres family/genus vienen de v1: casi siempre lo son, pero cuando el
-    backbone salta un rango son el abuelo y el padre reales, con su `rank`.
-    """
+    """Padre y abuelo reales de una especie (con su `rank`, que no siempre es género y
+    familia: el backbone salta rangos), sus hermanas y los hermanos del padre."""
     rows = _run("""
         MATCH (p:Taxon)-[:HAS_CHILD]->(s:Taxon {taxonID: $key})
         OPTIONAL MATCH (gp:Taxon)-[:HAS_CHILD]->(p)
         RETURN CASE WHEN gp IS NULL THEN null
-                    ELSE {name: gp.name, key: gp.taxonID, rank: gp.rank} END AS family,
-               {name: p.name, key: p.taxonID, rank: p.rank} AS genus,
+                    ELSE {name: gp.name, key: gp.taxonID, rank: gp.rank} END AS grandparent,
+               {name: p.name, key: p.taxonID, rank: p.rank} AS parent,
                COLLECT { MATCH (gp)-[:HAS_CHILD]->(x) WHERE x <> p
                          RETURN {name: x.name, key: x.taxonID, rank: x.rank}
-                         ORDER BY x.name LIMIT $lim } AS sibling_genera,
+                         ORDER BY x.name LIMIT $lim } AS parent_siblings,
                COLLECT { MATCH (p)-[:HAS_CHILD]->(x) WHERE x <> s
                          RETURN {name: x.name, key: x.taxonID, rank: x.rank}
-                         ORDER BY x.name LIMIT $lim } AS sibling_species
+                         ORDER BY x.name LIMIT $lim } AS siblings
     """, key=key, lim=limit)
     return rows[0] if rows else {}
 
@@ -516,21 +513,21 @@ def species_cards(keys):
 
 
 def random_descendants(key, n=9):
-    """Especies con descripción al azar bajo un taxón, de ramas distintas."""
-    return species_cards(sample_species([key] * n, "withText", distinct_branches=True))
+    """Especies con imagen al azar bajo un taxón, de ramas distintas."""
+    return species_cards(sample_species([key] * n, "withImage", distinct_branches=True))
 
 
 def random_from_kingdoms(kingdoms, n=8):
     """n tiradas: cada una elige un reino de `kingdoms` (vacío = todos) y una especie con
-    descripción dentro. Un reino puede salir varias veces o ninguna."""
+    imagen dentro. Un reino puede salir varias veces o ninguna."""
     rows = _run("""
-        MATCH (k:Kingdom) WHERE k.withText > 0 AND (size($names) = 0 OR k.name IN $names)
+        MATCH (k:Kingdom) WHERE k.withImage > 0 AND (size($names) = 0 OR k.name IN $names)
         RETURN k.taxonID AS key
     """, names=kingdoms)
     if not rows:
         return []
     roots = [random.choice(rows)["key"] for _ in range(n)]
-    cards = species_cards(sample_species(roots, "withText"))
+    cards = species_cards(sample_species(roots, "withImage"))
     random.shuffle(cards)
     return cards
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { thumb } from '../api/media'
 import ShuiGraph from '../components/ShuiGraph'
@@ -8,7 +8,7 @@ import { useSetKingdom } from '../theme/KingdomContext'
 import { kingdomInk } from '../theme/kingdomColor'
 import SiteHeader from '../components/SiteHeader'
 import SearchBox, { hrefOf } from '../components/SearchBox'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { usePageKeys } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import LoadingSpinner from '../components/LoadingSpinner'
 import '../theme/home.css'
@@ -51,7 +51,7 @@ function Plate({ src }) {
 
 export default function Shui() {
   const navigate = useNavigate()
-  const { dark, toggle: toggleTheme } = useTheme()
+  const { dark } = useTheme()
 
   const [graphData, setGraphData] = useState(null)
   const [fullGraph, setFullGraph] = useState(null)  // Biota → dominios → reinos, sin filtrar
@@ -61,7 +61,6 @@ export default function Shui() {
   const [activeKingdoms, setActiveKingdoms] = useState(new Set())
   const [domainGroups, setDomainGroups] = useState([])
 
-  const searchRef = useRef(null)
 
   const [examples, setExamples] = useState([])
   const [exLoading, setExLoading] = useState(true)
@@ -171,15 +170,11 @@ export default function Shui() {
     focusOn(null)
   }
 
-  useKeyboardShortcuts({
-    navigate, toggleTheme,
-    shui: {
-      searchRef, resetAll, reloadExamples,
-      navigateToList: () => focusNode && navigate(hrefOf(focusNode)),
-      selectAllKingdoms: () => setActiveKingdoms(new Set(kingdoms.map((k) => k.name))),
-      deselectAllKingdoms: () => setActiveKingdoms(new Set()),
-    },
-  })
+  usePageKeys([
+    { key: 'r', label: 'Reiniciar el grafo y los reinos', run: resetAll },
+    { key: 'e', label: 'Otros ejemplos al azar', run: reloadExamples },
+    { key: 'l', label: 'Abrir la lámina del taxón centrado', run: () => focusNode && navigate(hrefOf(focusNode)) },
+  ])
 
   // Primer nivel del grafo, para la lista navegable de abajo.
   const level1 = (() => {
@@ -193,7 +188,7 @@ export default function Shui() {
   return (
     <div className="folio home">
       <SiteHeader back={false}>
-        <SearchBox inputRef={searchRef} />
+        <SearchBox />
         <button type="button" className="ctl" onClick={resetAll}>Reiniciar</button>
       </SiteHeader>
 
@@ -240,8 +235,8 @@ export default function Shui() {
             )}
           </div>
           <p className="graph-hint">
-            <span className="hint-mouse">Haz clic en un nombre para centrar el grafo en él; Ctrl y la rueda acercan.</span>
-            <span className="hint-touch">Toca un nombre para centrar el grafo en él.</span>
+            <span className="hint-mouse">Haz clic en un nombre para centrar el grafo en él; la rueda acerca y aleja.</span>
+            <span className="hint-touch">Toca un nombre para centrar el grafo en él; pellizca para acercar.</span>
           </p>
 
           {level1.length > 0 && (
@@ -273,7 +268,7 @@ export default function Shui() {
           <button type="button" className="ctl" onClick={reloadExamples} disabled={exLoading}>Otras</button>
         </div>
         {exError && <p className="home-note">No se pudieron cargar ejemplos.</p>}
-        {!exError && !exLoading && examples.length === 0 && <p className="home-note">Sin especies con descripción aquí.</p>}
+        {!exError && !exLoading && examples.length === 0 && <p className="home-note">Sin especies con imagen aquí.</p>}
         <ul className="examples" aria-busy={exLoading}>
           {(exLoading ? Array.from({ length: 8 }, () => null) : examples).map((ex, i) => (
             <li key={ex?.key ?? `ph${i}`} className={ex ? '' : 'placeholder'}>

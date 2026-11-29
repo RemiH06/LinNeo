@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useTheme } from '../theme/ThemeContext'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useSetKingdom } from '../theme/KingdomContext'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useEscape } from '../hooks/useKeyboardShortcuts'
 import { ISO_CONTINENT, CONTINENT_ES, isoToName, loadWorld } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
 import WorldMap from '../components/WorldMap'
@@ -18,13 +17,12 @@ const byName = (a, b) => (isoToName(a) || a).localeCompare(isoToName(b) || b, 'e
 export default function MapExplorer() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { toggle: toggleTheme } = useTheme()
   const rest = decodeURIComponent(location.pathname.replace(/^\/map\/?/, ''))
   const continent = CONTINENTS.includes(rest) ? rest : null
   const [hover, setHover] = useState(null)
   const [world, setWorld] = useState(null)
   useSetKingdom(null)
-  useKeyboardShortcuts({ navigate, toggleTheme })
+  useEscape(() => navigate('/map'), !!continent)
   useEffect(() => { loadWorld().then(setWorld).catch(() => {}) }, [])
   useEffect(() => setHover(null), [continent])
 

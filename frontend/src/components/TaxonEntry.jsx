@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { IUCN } from '../api/client'
 
 // Una entrada de lista bajo la llave: nombre con enlace y, en especies, el nombre

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { api, IUCN, ESTABLISHMENT } from '../api/client'
 import { thumb, webUrl } from '../api/media'
 import { habitEs } from '../api/habit'
@@ -8,9 +8,7 @@ import SiteHeader from '../components/SiteHeader'
 import MarginMap from '../components/MarginMap'
 import ImageLightbox from '../components/ImageLightbox'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import '../theme/species.css'
 
@@ -94,10 +92,8 @@ export default function SpeciesDetail({ speciesKey }) {
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(true)
   const [lightbox, setLightbox] = useState(null)   // índice abierto o null
-  const { toggle: toggleTheme } = useTheme()
   useSetKingdom(data?.kingdom)
   const timer = useElapsedTimer()
-  useKeyboardShortcuts({ navigate, toggleTheme })
 
   useEffect(() => {
     let alive = true
@@ -207,8 +203,8 @@ export default function SpeciesDetail({ speciesKey }) {
                   </li>
                 ))}
               </ul>
-              {sounds.length > 3 && rel.genus && (
-                <p className="margin-note"><Link to={`/taxon/${rel.genus.rank}/${rel.genus.key}/sounds`}>Más sonidos del género</Link></p>
+              {sounds.length > 3 && rel.parent && (
+                <p className="margin-note"><Link to={`/taxon/${rel.parent.rank}/${rel.parent.key}/sounds`}>Más sonidos del género</Link></p>
               )}
             </>
           )}
@@ -245,21 +241,21 @@ export default function SpeciesDetail({ speciesKey }) {
             </>
           )}
 
-          {(rel.sibling_species?.length > 0 || rel.sibling_genera?.length > 0) && (
+          {(rel.siblings?.length > 0 || rel.parent_siblings?.length > 0) && (
             <>
               <h2 className="folio-h2">Parentesco</h2>
-              {rel.sibling_species?.length > 0 && rel.genus && (
+              {rel.siblings?.length > 0 && rel.parent && (
                 <div className="sp-kin">
-                  <p className="margin-note">Otras especies de <Link to={`/taxon/${rel.genus.rank}/${rel.genus.key}`} className="taxon-name binomial">{rel.genus.name}</Link></p>
-                  <ul>{rel.sibling_species.slice(0, SIBLINGS).map((s) => <li key={s.key}><Link className="binomial" to={`/species/${s.key}`}>{s.name}</Link></li>)}</ul>
-                  {rel.sibling_species.length > SIBLINGS && <Link to={`/taxon/${rel.genus.rank}/${rel.genus.key}`}>y {rel.sibling_species.length - SIBLINGS} más</Link>}
+                  <p className="margin-note">Otras especies de <Link to={`/taxon/${rel.parent.rank}/${rel.parent.key}`} className="taxon-name binomial">{rel.parent.name}</Link></p>
+                  <ul>{rel.siblings.slice(0, SIBLINGS).map((s) => <li key={s.key}><Link className="binomial" to={`/species/${s.key}`}>{s.name}</Link></li>)}</ul>
+                  {rel.siblings.length > SIBLINGS && <Link to={`/taxon/${rel.parent.rank}/${rel.parent.key}`}>y {rel.siblings.length - SIBLINGS} más</Link>}
                 </div>
               )}
-              {rel.sibling_genera?.length > 0 && rel.family && (
+              {rel.parent_siblings?.length > 0 && rel.grandparent && (
                 <div className="sp-kin">
-                  <p className="margin-note">Otros géneros de <Link to={`/taxon/${rel.family.rank}/${rel.family.key}`}>{rel.family.name}</Link></p>
-                  <ul>{rel.sibling_genera.slice(0, SIBLINGS).map((g) => <li key={g.key}><Link className="binomial" to={`/taxon/${g.rank}/${g.key}`}>{g.name}</Link></li>)}</ul>
-                  {rel.sibling_genera.length > SIBLINGS && <Link to={`/taxon/${rel.family.rank}/${rel.family.key}`}>y {rel.sibling_genera.length - SIBLINGS} más</Link>}
+                  <p className="margin-note">Otros géneros de <Link to={`/taxon/${rel.grandparent.rank}/${rel.grandparent.key}`}>{rel.grandparent.name}</Link></p>
+                  <ul>{rel.parent_siblings.slice(0, SIBLINGS).map((g) => <li key={g.key}><Link className="binomial" to={`/taxon/${g.rank}/${g.key}`}>{g.name}</Link></li>)}</ul>
+                  {rel.parent_siblings.length > SIBLINGS && <Link to={`/taxon/${rel.grandparent.rank}/${rel.grandparent.key}`}>y {rel.parent_siblings.length - SIBLINGS} más</Link>}
                 </div>
               )}
             </>

@@ -179,3 +179,20 @@ mark { background: none; color: var(--accent); text-decoration: underline; text-
 @media (prefers-reduced-motion: reduce) { .loading-rule::after { animation: none; width: 100%; opacity: .5; } }
 
 .error-detail { margin: 12px 0 16px; padding: 12px; white-space: pre-wrap; font: 12px/1.5 var(--code); color: var(--ink2); background: var(--paper2); border-left: 2px solid var(--danger); }
+
+/* ── Ayuda de atajos (tecla ?) ── */
+.keys-help {
+  width: min(34rem, calc(100vw - 32px)); padding: 24px 28px;
+  border: 1px solid var(--border); background: var(--paper); color: var(--ink);
+}
+.keys-help::backdrop { background: color-mix(in oklab, var(--ink), transparent 55%); }
+.keys-help h3 { margin: 18px 0 8px; font-size: var(--fs-h3); }
+.keys-help dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; }
+.keys-help dl > div { display: contents; }
+.keys-help dd { margin: 0; }
+.keys-help kbd {
+  display: inline-block; min-width: 1.8em; padding: 1px 6px; text-align: center;
+  font-family: var(--code); font-size: var(--fs-small);
+  border: 1px solid var(--border); border-radius: 3px; background: var(--paper2);
+}
+.keys-note { margin: 18px 0 12px; font-size: var(--fs-meta); font-style: italic; color: var(--ink2); }

@@ -23,7 +23,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from . import db, queries
 
-API_VERSION = "2.7.0"
+API_VERSION = "2.8.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]
@@ -294,13 +294,13 @@ def random_pool(
     kingdoms: List[str] = Query(default=[], description="Reinos activos; vacío = todos"),
     n: int = Query(8, ge=1, le=30),
 ):
-    """n especies con descripción, cada una de un reino elegido al azar entre `kingdoms`."""
+    """n especies con imagen, cada una de un reino elegido al azar entre `kingdoms`."""
     return queries.random_from_kingdoms(kingdoms, n)
 
 
 @app.get("/random/{key}")
 def random_descendants(key: Key, n: int = Query(9, ge=1, le=20)):
-    """Especies con descripción al azar bajo un taxón, de ramas distintas."""
+    """Especies con imagen al azar bajo un taxón, de ramas distintas."""
     return queries.random_descendants(key, n)
 
 

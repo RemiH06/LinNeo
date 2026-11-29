@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { thumb, webUrl } from '../api/media'
+import { useEscape } from '../hooks/useKeyboardShortcuts'
 import '../theme/lightbox.css'
 
 /*
@@ -40,10 +41,10 @@ export default function ImageLightbox({ items = [], index = 0, onClose, speciesN
     return () => { document.body.style.overflow = prevOverflow; opener?.focus?.() }
   }, [])
 
+  useEscape(onClose)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose() }
-      else if (e.key === 'ArrowRight' && items.length > 1) go(1)
+      if (e.key === 'ArrowRight' && items.length > 1) go(1)
       else if (e.key === 'ArrowLeft' && items.length > 1) go(-1)
       else if (e.key === 'Tab') {
         const f = [...dialogRef.current.querySelectorAll('button, a[href]')].filter((el) => !el.disabled)

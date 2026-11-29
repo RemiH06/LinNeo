@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
-import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import SiteHeader from '../components/SiteHeader'
 import SearchBox, { CLADE_MIN, hrefOf, highlight, matchNote } from '../components/SearchBox'
 import Brace from '../components/Brace'
@@ -36,9 +34,7 @@ export default function SearchResults() {
   const [params] = useSearchParams()
   const q = (params.get('q') || '').trim()
   const navigate = useNavigate()
-  const { toggle: toggleTheme } = useTheme()
   useSetKingdom(null)
-  useKeyboardShortcuts({ navigate, toggleTheme })
 
   // Coincidencias del índice de texto completo, paginadas.
   const [hits, setHits] = useState([])

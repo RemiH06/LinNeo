@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 import LinNeoLogo from './LinNeoLogo'
 import ThemeToggle from './ThemeToggle'
 

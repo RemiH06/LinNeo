@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
-import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
 import { isoToName, ISO_CONTINENT, CONTINENT_ES } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
@@ -9,7 +8,8 @@ import Brace from '../components/Brace'
 import TaxonEntry from '../components/TaxonEntry'
 import MarginMap from '../components/MarginMap'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useOpenNth } from '../hooks/useKeyboardShortcuts'
+import { CONTENT, useFilters } from '../hooks/useFilters'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import '../theme/taxon.css'
 
@@ -28,9 +28,6 @@ const pct = (n, total) => (total ? `${Math.round((100 * n) / total)} %` : '')
 const listEs = (items) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items)
 const hrefOf = (t) => (t.rank === 'species' ? `/species/${t.key}` : `/taxon/${t.rank}/${t.key}`)
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-const CONTENT = [
-  ['images', 'imagen'], ['descriptions', 'texto'], ['sounds', 'sonido'], ['common_names', 'nombre común'],
-]
 
 // Inicial por la que se filtra: en especies, la del epíteto (la del género es la misma para todas).
 function initialOf(child) {
@@ -52,18 +49,14 @@ export default function TaxonNode({ nodeKey }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const timer = useElapsedTimer()
   const navigate = useNavigate()
-  const { toggle: toggleTheme } = useTheme()
   useSetKingdom(data?.kingdom)
 
-  const [only, setOnly] = useState({})               // { images: true, ... }
-  const [letter, setLetter] = useState(null)
-  const [country, setCountry] = useState(null)
-  const [continent, setContinent] = useState(null)
+  const filters = useFilters(['con', 'pais', 'continente'])
+  const { only, letter, setOnly, setLetter, setCountry, setContinent } = filters
 
   useEffect(() => {
     let alive = true
     setLoading(true); setError(null); setData(null); setChildren([])
-    setOnly({}); setLetter(null); setCountry(null); setContinent(null)
     timer.start()
     api.taxon(nodeKey)
       .then((d) => { if (alive) { setData(d); setChildren(d.children) } })
@@ -81,7 +74,10 @@ export default function TaxonNode({ nodeKey }) {
   }
 
   // El filtro geográfico solo aplica a especies: los hijos superiores no traen sus países.
+  // Puede llegar arrastrado de otra lámina; aquí, sin especies, no filtra.
   const geoFilterable = children.some((c) => Array.isArray(c.countries))
+  const country = geoFilterable ? filters.country : null
+  const continent = geoFilterable ? filters.continent : null
   const filtered = children.filter((c) => {
     if (CONTENT.some(([k]) => only[k] && !hasContent(c, k))) return false
     if (letter && initialOf(c) !== letter) return false
@@ -90,9 +86,9 @@ export default function TaxonNode({ nodeKey }) {
     return true
   })
   const anyFilter = Object.values(only).some(Boolean) || letter || country || continent
-  const clearFilters = () => { setOnly({}); setLetter(null); setCountry(null); setContinent(null) }
+  const clearFilters = filters.clear
 
-  useKeyboardShortcuts({ navigate, toggleTheme, taxon: { filteredChildren: filtered, openChild: (c) => navigate(hrefOf(c)) } })
+  useOpenNth(filtered, (c) => navigate(hrefOf(c)), 'el hijo')
 
   if (loading || error || !data) {
     return (
@@ -158,13 +154,13 @@ export default function TaxonNode({ nodeKey }) {
                 <span id="solo-con" className="tool-label">Solo con</span>
                 {CONTENT.map(([k, label]) => (
                   <label key={k}>
-                    <input type="checkbox" checked={!!only[k]} onChange={(e) => setOnly((o) => ({ ...o, [k]: e.target.checked }))} />
+                    <input type="checkbox" checked={!!only[k]} onChange={(e) => setOnly(k, e.target.checked)} />
                     {label}
                   </label>
                 ))}
               </div>
               {(country || continent) && (
-                <button type="button" className="ctl" onClick={() => { setCountry(null); setContinent(null) }}>
+                <button type="button" className="ctl" onClick={() => setCountry(null)}>
                   Quitar {country ? isoToName(country) || country : CONTINENT_ES[continent] || continent}
                 </button>
               )}
@@ -176,7 +172,7 @@ export default function TaxonNode({ nodeKey }) {
             <nav className="alpha" aria-label="Filtrar por inicial">
               {ALPHABET.map((l) => (
                 <button key={l} type="button" aria-pressed={letter === l} disabled={!letters.has(l)}
-                  onClick={() => setLetter((p) => (p === l ? null : l))}>{l}</button>
+                  onClick={() => setLetter(letter === l ? null : l)}>{l}</button>
               ))}
             </nav>
           )}
@@ -233,12 +229,12 @@ export default function TaxonNode({ nodeKey }) {
                 {geoFilterable ? ' Toca uno para filtrar las especies.' : ''}
               </p>
               <MarginMap countries={data.countries} activeCountry={country} activeContinent={continent}
-                onSelect={geoFilterable ? (iso) => { setContinent(null); setCountry((p) => (p === iso ? null : iso)) } : null} />
+                onSelect={geoFilterable ? (iso) => setCountry(country === iso ? null : iso) : null} />
               {geoFilterable && continents.length > 1 && (
                 <div className="continents" role="group" aria-label="Filtrar por continente">
                   {continents.map((c) => (
                     <button key={c} type="button" className="ctl" aria-pressed={continent === c}
-                      onClick={() => { setCountry(null); setContinent((p) => (p === c ? null : c)) }}>{CONTINENT_ES[c] || c}</button>
+                      onClick={() => setContinent(continent === c ? null : c)}>{CONTINENT_ES[c] || c}</button>
                   ))}
                 </div>
               )}

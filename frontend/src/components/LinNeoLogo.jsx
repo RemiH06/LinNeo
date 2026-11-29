@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router'
 
 // Nombre en la cabeza de página; lleva al inicio (Shui).
 export default function LinNeoLogo() {

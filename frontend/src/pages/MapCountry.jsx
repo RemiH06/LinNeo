@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
 import { kingdomInk } from '../theme/kingdomColor'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useEscape, useOpenNth } from '../hooks/useKeyboardShortcuts'
+import { CONTENT, useFilters } from '../hooks/useFilters'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import { isoToName, CONTINENT_ES } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
@@ -20,7 +21,6 @@ import '../theme/taxon.css'
 
 const fmt = (n) => (n ?? 0).toLocaleString('es-MX')
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-const CONTENT = [['images', 'imagen'], ['descriptions', 'texto'], ['sounds', 'sonido'], ['common_names', 'nombre común']]
 const hasContent = (s, k) => (k === 'common_names' ? s.common_names?.length > 0 : s.flags?.[k] > 0)
 const initialOf = (s) => ((s.name || '').split(/\s+/)[1] || s.name || '').charAt(0).toUpperCase()
 
@@ -28,22 +28,22 @@ export default function MapCountry() {
   const { code } = useParams()
   const iso = code.toUpperCase()
   const navigate = useNavigate()
-  const { dark, toggle: toggleTheme } = useTheme()
+  const { dark } = useTheme()
   const [data, setData] = useState(null)
   const [species, setSpecies] = useState([])
   const [kingdom, setKingdom] = useState(null)
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState(null)
-  const [only, setOnly] = useState({})
-  const [letter, setLetter] = useState(null)
+  const filters = useFilters(['con'])
+  const { only, letter, setOnly, setLetter } = filters
   const timer = useElapsedTimer()
   useSetKingdom(kingdom)
 
   useEffect(() => { setKingdom(null) }, [iso])
   useEffect(() => {
     let alive = true
-    setLoading(true); setError(null); setOnly({}); setLetter(null)
+    setLoading(true); setError(null)
     timer.start()
     api.mapCountry(iso, { kingdom })
       .then((d) => { if (alive) { setData(d); setSpecies(d.children) } })
@@ -61,7 +61,8 @@ export default function MapCountry() {
   }
 
   const filtered = species.filter((s) => CONTENT.every(([k]) => !only[k] || hasContent(s, k)) && (!letter || initialOf(s) === letter))
-  useKeyboardShortcuts({ navigate, toggleTheme, taxon: { filteredChildren: filtered, openChild: (s) => navigate(`/species/${s.key}`) } })
+  useOpenNth(filtered, (s) => navigate(`/species/${s.key}`), 'la especie')
+  useEscape(() => navigate(data?.continent ? `/map/${encodeURIComponent(data.continent)}` : '/map'))
 
   if (!data) {
     return (
@@ -117,11 +118,11 @@ export default function MapCountry() {
               <span id="solo-con" className="tool-label">Solo con</span>
               {CONTENT.map(([k, label]) => (
                 <label key={k}>
-                  <input type="checkbox" checked={!!only[k]} onChange={(e) => setOnly((o) => ({ ...o, [k]: e.target.checked }))} />
+                  <input type="checkbox" checked={!!only[k]} onChange={(e) => setOnly(k, e.target.checked)} />
                   {label}
                 </label>
               ))}
-              {anyFilter && <button type="button" className="ctl" onClick={() => { setOnly({}); setLetter(null) }}>Quitar filtros</button>}
+              {anyFilter && <button type="button" className="ctl" onClick={filters.clear}>Quitar filtros</button>}
             </div>
           </div>
 
@@ -129,7 +130,7 @@ export default function MapCountry() {
             <nav className="alpha" aria-label="Filtrar por inicial del epíteto">
               {ALPHABET.map((l) => (
                 <button key={l} type="button" aria-pressed={letter === l} disabled={!letters.has(l)}
-                  onClick={() => setLetter((p) => (p === l ? null : l))}>{l}</button>
+                  onClick={() => setLetter(letter === l ? null : l)}>{l}</button>
               ))}
             </nav>
           )}

@@ -176,19 +176,39 @@ export default function ShuiGraph({ data, onFocus, onOpenSpecies }) {
     }
 
     let press = null   // { node, start, moved, panFrom }
+    const touches = new Map()   // pointerId -> posición en pantalla
+    let pinch = null            // { dist, mid } del último par de dedos
     const activate = (n) => {
       if (n.rank === 'species' && n.key) onOpenRef.current?.(n.key)
       else if (n.rank === 'biota') onFocusRef.current?.(null)
       else if (n.key != null && n.id !== data.center) onFocusRef.current?.(n)
     }
+    const pair = () => {
+      const [a, b] = [...touches.values()]
+      return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+    }
     const onDown = (e) => {
       const sp = screenPos(e); const w = toWorld(sp.x, sp.y)
       canvas.setPointerCapture(e.pointerId)
+      touches.set(e.pointerId, sp)
+      if (touches.size === 2) {
+        // Segundo dedo: deja lo que hacía el primero (soltar el nodo, no abrirlo) y pellizca.
+        if (press?.node) { if (press.node.id !== data.center) { press.node.fx = null; press.node.fy = null } sim.alphaTarget(0) }
+        press = null; pinch = pair(); return
+      }
+      if (touches.size > 2) return
       press = { node: nodeAt(w.x, w.y), start: sp, moved: false, panFrom: { x: sp.x - view.x, y: sp.y - view.y } }
       if (press.node) { press.node.fx = press.node.x; press.node.fy = press.node.y; sim.alphaTarget(0.15).restart() }
     }
     const onMove = (e) => {
       const sp = screenPos(e)
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, sp)
+      if (pinch && touches.size === 2) {
+        const now = pair()
+        if (pinch.dist > 0) zoomAt(now.mid.x, now.mid.y, now.dist / pinch.dist)
+        view.x += now.mid.x - pinch.mid.x; view.y += now.mid.y - pinch.mid.y; draw()
+        pinch = now; return
+      }
       if (!press) {
         const w = toWorld(sp.x, sp.y); const n = nodeAt(w.x, w.y)
         canvas.style.cursor = n ? 'pointer' : 'grab'
@@ -200,7 +220,9 @@ export default function ShuiGraph({ data, onFocus, onOpenSpecies }) {
       if (press.node) { const w = toWorld(sp.x, sp.y); press.node.fx = w.x; press.node.fy = w.y }
       else { view.x = sp.x - press.panFrom.x; view.y = sp.y - press.panFrom.y; draw() }
     }
-    const onUp = () => {
+    const onUp = (e) => {
+      touches.delete(e.pointerId)
+      if (pinch) { if (touches.size < 2) pinch = null; return }
       if (!press) return
       const n = press.node
       if (n) {
@@ -211,8 +233,11 @@ export default function ShuiGraph({ data, onFocus, onOpenSpecies }) {
       press = null
     }
     const onWheel = (e) => {
-      if (!e.ctrlKey && !e.metaKey) return
-      e.preventDefault(); const sp = screenPos(e); zoomAt(sp.x, sp.y, e.deltaY < 0 ? 1.12 : 1 / 1.12)
+      // Rueda o pellizco del touchpad (llega como rueda con ctrlKey). Proporcional al
+      // desplazamiento: un clic de rueda (~100 px) acerca ~1.16x y el touchpad va suave.
+      e.preventDefault(); const sp = screenPos(e)
+      const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1)
+      zoomAt(sp.x, sp.y, Math.exp(-px * (e.ctrlKey ? 0.01 : 0.0015)))
     }
     const onLeave = () => { if (hover) { hover = null; draw() } }
     canvas.addEventListener('pointerdown', onDown)

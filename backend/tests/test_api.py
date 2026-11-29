@@ -184,8 +184,8 @@ class ApiTest(unittest.TestCase):
                          (3, 2, 2))
         self.assertEqual(sorted(s["continents"]), ["North America", "South America"])
         rel = s["relatives"]
-        self.assertEqual((rel["genus"]["key"], rel["family"]["key"]), (2435194, 9703))
-        self.assertEqual([x["key"] for x in rel["sibling_species"]], [LEO])
+        self.assertEqual((rel["parent"]["key"], rel["grandparent"]["key"]), (2435194, 9703))
+        self.assertEqual([x["key"] for x in rel["siblings"]], [LEO])
 
     def test_key_out_of_int64(self):
         self.get("/species/99999999999999999999", status=422)  # antes, 500 del driver
@@ -259,14 +259,15 @@ class ApiTest(unittest.TestCase):
     def test_random_descendants(self):
         for _ in range(5):
             keys = [s["key"] for s in self.get("/random/1?n=5")]
-            self.assertTrue(set(keys) <= {ONCA, LEO}, keys)  # minor solo tiene referencia
+            self.assertTrue(set(keys) <= {ONCA, LEO}, keys)  # minor no tiene imagen
             self.assertEqual(len(keys), len(set(keys)))
         onca = next(s for s in self.get("/random/1?n=5") if s["key"] == ONCA)
         self.assertEqual(onca["common_names"][0], "yaguar")  # tarjetas: español primero
 
     def test_random_pool(self):
-        self.assertEqual([s["key"] for s in self.get("/random/pool?kingdoms=Plantae&n=3")],
-                         [ROBUR])
+        keys = {s["key"] for s in self.get("/random/pool?kingdoms=Animalia&n=5")}
+        self.assertTrue(keys <= {ONCA, LEO} and keys, keys)
+        self.assertEqual(self.get("/random/pool?kingdoms=Plantae&n=3"), [])  # sin imágenes
 
     def test_graph(self):
         g = self.get("/graph")

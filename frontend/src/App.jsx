@@ -1,10 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Link, useParams } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Link, useParams } from 'react-router'
 import { ThemeProvider } from './theme/ThemeContext'
 import { KingdomProvider } from './theme/KingdomContext'
 import ErrorBoundary from './components/ErrorBoundary'
 import SiteHeader from './components/SiteHeader'
 import LoadingSpinner from './components/LoadingSpinner'
+import Shortcuts from './components/Shortcuts'
 
 // Cada vista es su propio fragmento: entrar directo a una ficha no baja el grafo
 // del inicio (d3-force) ni el mapa del mundo.
@@ -52,6 +53,7 @@ export default function App() {
     <ThemeProvider>
       <KingdomProvider>
         <BrowserRouter>
+          <Shortcuts />
           <Routes>
             <Route path="/" element={page(<Shui />)} />
             <Route path="/species/:key" element={page(<SpeciesPage />)} />

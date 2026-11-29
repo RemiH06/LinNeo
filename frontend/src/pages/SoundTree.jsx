@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
-import { useTheme } from '../theme/ThemeContext'
 import { useSetKingdom } from '../theme/KingdomContext'
-import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { useEscape } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import LoadingSpinner from '../components/LoadingSpinner'
 import SiteHeader from '../components/SiteHeader'
@@ -37,7 +36,6 @@ function sample(arr, n) {
 export default function SoundTree() {
   const { key } = useParams()
   const navigate = useNavigate()
-  const { toggle: toggleTheme } = useTheme()
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -45,7 +43,7 @@ export default function SoundTree() {
   const [tabs, setTabs] = useState([])
   const timer = useElapsedTimer()
   useSetKingdom(data?.kingdom)
-  useKeyboardShortcuts({ navigate, toggleTheme })
+  useEscape(() => setTabs((p) => p.slice(0, -1)), tabs.length > 0)  // la última grabación abierta
 
   useEffect(() => {
     let alive = true

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { kingdomInk } from '../theme/kingdomColor'
 import { useTheme } from '../theme/ThemeContext'
@@ -51,6 +51,8 @@ export default function SearchBox({ initial = '', inputRef, onNavigate }) {
   const ref = inputRef || ownRef
 
   useEffect(() => { setQ(initial) }, [initial])
+  const focusSearch = useLocation().state?.focusSearch  // llegó con "/" desde una vista sin buscador
+  useEffect(() => { if (focusSearch) ref.current?.focus() }, [focusSearch])
   useEffect(() => {
     const onDown = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) close() }
     document.addEventListener('mousedown', onDown)
