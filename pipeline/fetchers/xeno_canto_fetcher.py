@@ -15,10 +15,13 @@ NOTA: La API v3 requiere API KEY gratuita (desde oct 2025).
 
 Salida: biodiversity_data/xeno_canto/xeno_canto_sounds.csv
 Progreso: biodiversity_data/xeno_canto/xeno_canto_progress.json
-Columnas: species_key, url, media_type, source_name, source_url, license, accessed_date
+Columnas: species_key, url, media_type, source_name, source_url, license, creator (quien grabó,
+  lo pide CC BY), title (tipo: canto, llamada), preview (sonograma mediano en PNG de xeno-canto),
+  duration (m:ss), accessed_date. Un CSV sin las columnas nuevas se rehace desde cero.
 
 Modelo destino (opcion B):
-  (Species)-[:HAS_MEDIA]->(:Media {media_type:"sound", url, source_name, source_url, license})
+  (Species)-[:HAS_MEDIA]->(:Media {media_type:"sound", url, source_name, source_url, license,
+                                   creator, title, preview, duration})
 """
 
 import os
@@ -44,6 +47,14 @@ from match import name_map  # noqa: E402
 GROUPS = ["birds", "grasshoppers", "bats", "frogs", "land mammals"]
 
 XENO_CANTO_API = "https://xeno-canto.org/api/3/recordings"
+COLUMNS = ['species_key', 'url', 'media_type', 'source_name', 'source_url', 'license',
+           'creator', 'title', 'preview', 'duration', 'accessed_date']
+
+
+def https(url):
+    """xeno-canto da URLs sin esquema ("//xeno-canto.org/...")."""
+    url = (url or '').strip()
+    return f"https:{url}" if url.startswith('//') else url
 
 OUTPUT_DIR = DATA / "xeno_canto"
 OUTPUT_FILE = OUTPUT_DIR / "xeno_canto_sounds.csv"
@@ -108,10 +119,17 @@ class XenoCantoFetcher:
             return set()
 
     def _ensure_csv_header(self):
+        if self.csv_path.exists():
+            with open(self.csv_path, encoding='utf-8') as f:
+                header = next(csv.reader(f), [])
+            if header != COLUMNS:  # formato viejo: se rehace todo con autor y sonograma
+                logger.warning("CSV con columnas viejas: se archiva y se descarga de nuevo.")
+                self.csv_path.replace(self.csv_path.with_suffix('.v1.csv'))
+                self.progress_path.unlink(missing_ok=True)
         if not self.csv_path.exists():
             with open(self.csv_path, 'w', newline='', encoding='utf-8') as f:
                 writer = csv.writer(f, quoting=csv.QUOTE_ALL)
-                writer.writerow(['species_key', 'url', 'media_type', 'source_name', 'source_url', 'license', 'accessed_date'])
+                writer.writerow(COLUMNS)
 
     def append_records(self, records: List[Dict]):
         if not records:
@@ -119,10 +137,7 @@ class XenoCantoFetcher:
         with open(self.csv_path, 'a', newline='', encoding='utf-8') as f:
             writer = csv.writer(f, quoting=csv.QUOTE_ALL)
             for r in records:
-                writer.writerow([
-                    r['species_key'], r['url'], r['media_type'],
-                    r['source_name'], r['source_url'], r['license'], r['accessed_date']
-                ])
+                writer.writerow([r[c] for c in COLUMNS])
 
     # ---------- GBIF name map ----------
 
@@ -154,7 +169,7 @@ class XenoCantoFetcher:
         logger.info("=" * 60)
 
         accessed = date.today().isoformat()
-        self._ensure_csv_header()
+        self._ensure_csv_header()  # antes de leer progreso: puede reiniciarlo
 
         progress = self.load_progress()
         seen = self.load_seen_species()
@@ -204,7 +219,11 @@ class XenoCantoFetcher:
                             'media_type': 'sound',
                             'source_name': 'xeno_canto',
                             'source_url': (rec.get('url') or '').strip(),
-                            'license': (rec.get('lic') or '').strip(),
+                            'license': https(rec.get('lic')),
+                            'creator': (rec.get('rec') or '').strip(),
+                            'title': (rec.get('type') or '').strip(),
+                            'preview': https((rec.get('sono') or {}).get('med')),
+                            'duration': (rec.get('length') or '').strip(),
                             'accessed_date': accessed,
                         })
 

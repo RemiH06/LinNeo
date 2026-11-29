@@ -13,6 +13,8 @@ export default defineConfig({
       '/api': process.env.LINNEO_PROD
         ? { target: process.env.LINNEO_PROD, changeOrigin: true }
         : { target: 'http://localhost:8035', changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
+      // Como el Caddy de producción: grabaciones de xeno-canto por el mismo origen.
+      '^/xc/[0-9]+/download$': { target: 'https://xeno-canto.org', changeOrigin: true, rewrite: (p) => p.replace(/^\/xc/, '') },
     },
   },
 })

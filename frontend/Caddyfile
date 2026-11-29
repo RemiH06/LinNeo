@@ -16,12 +16,25 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 		# Imágenes y sonidos llegan de muchas fuentes (Wikimedia, Zenodo, xeno-canto...):
 		# cualquier https. Scripts, estilos, fuentes y fetch solo del propio sitio.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; media-src https: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 		-Server
 	}
 
 	handle_path /api/* {
 		reverse_proxy api:8035
+	}
+
+	# Grabaciones de xeno-canto por el mismo origen. xeno-canto no acepta rangos y sin
+	# ellos Chrome no puede saltar dentro del audio: el reproductor baja el archivo
+	# entero por aquí y lo toca como blob. Solo /xc/<número>/download: no es un proxy abierto.
+	@xc path_regexp xc ^/xc/([0-9]{1,9})/download$
+	handle @xc {
+		rewrite * /{re.xc.1}/download
+		reverse_proxy https://xeno-canto.org {
+			header_up Host xeno-canto.org
+			header_down -Set-Cookie
+		}
+		header Cache-Control "public, max-age=2592000"
 	}
 
 	# Los assets llevan hash en el nombre y no cambian nunca. Uno que no existe da

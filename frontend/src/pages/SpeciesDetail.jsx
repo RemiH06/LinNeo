@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, IUCN, ESTABLISHMENT } from '../api/client'
-import { thumb, webUrl } from '../api/media'
+import { licenseName, sourceName, thumb, webUrl } from '../api/media'
 import { habitEs } from '../api/habit'
 import { isoToName } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
 import MarginMap from '../components/MarginMap'
 import ImageLightbox from '../components/ImageLightbox'
 import LoadingSpinner from '../components/LoadingSpinner'
+import KinGraph from '../components/KinGraph'
+import SoundPlayer from '../components/SoundPlayer'
+import TaxonCard, { RANK_ES } from '../components/TaxonCard'
 import { useSetKingdom } from '../theme/KingdomContext'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import '../theme/species.css'
@@ -24,17 +27,49 @@ const TYPE_ORDER = ['summary', 'description', 'diagnosis', 'biology', 'habitat',
   'conservation', 'etymology', 'discussion', 'type_specimen', 'reference']
 const LANG_ES = { es: 'español', en: 'inglés', de: 'alemán', fr: 'francés', pt: 'portugués', it: 'italiano', la: 'latín', nl: 'neerlandés', sv: 'sueco', ja: 'japonés', zh: 'chino', ru: 'ruso' }
 const LANG_RANK = { es: 0, en: 1 }
-const SOURCE_ES = { wikipedia: 'Wikipedia', fishbase: 'FishBase', powo: 'Plants of the World Online', wikimedia_commons: 'Wikimedia Commons', xeno_canto: 'xeno-canto' }
 const SHOWN = 4         // textos visibles por sección antes de "ver más"
-const SIBLINGS = 12     // parientes listados antes de remitir a la lámina
+const SIBLINGS = 12     // fichas de parientes antes de remitir a la lámina
+
+// Parentesco: minigrafo y, debajo, las mismas fichas que la lámina (con su enlace accesible).
+function Kinship({ species, card, rel }) {
+  const { parent, grandparent: gp, siblings = [], parent_siblings: others = [] } = rel
+  const lamina = (t) => `/taxon/${t.rank}/${t.key}`
+  const rankLow = (t) => (RANK_ES[t.rank] || t.rank).toLowerCase()
+  const more = (t, total, shown) => total > shown && <p className="kin-more"><Link to={lamina(t)}>Ver los {total.toLocaleString('es-MX')} en la lámina de {t.name}</Link></p>
+  return (
+    <section className="kinship" aria-labelledby="parentesco">
+      <h2 id="parentesco" className="folio-h2">Parentesco</h2>
+      {/* En pantallas angostas el grafo conserva su tamaño y se desplaza de lado. */}
+      <div className="kin-scroll" tabIndex={0} role="region" aria-label="Minigrafo de parentesco (se desplaza de lado)">
+        <KinGraph species={species} rel={rel} />
+      </div>
+      <div className="kin-lists">
+        <div>
+          <h3>Especies de <Link to={lamina(parent)} className="taxon-name binomial">{parent.name}</Link></h3>
+          <ul className="cards">
+            <TaxonCard child={card} current />
+            {siblings.slice(0, SIBLINGS).map((c) => <TaxonCard key={c.key} child={c} />)}
+          </ul>
+          {more(parent, rel.siblings_total ?? siblings.length, Math.min(SIBLINGS, siblings.length))}
+        </div>
+        {gp && (
+          <div>
+            <h3>{others.length ? `Junto a ${parent.name}, en ` : `${parent.name} es el único ${rankLow(parent)} de `}<Link to={lamina(gp)}>{gp.name}</Link></h3>
+            {others.length > 0 && (
+              <ul className="cards">
+                {others.slice(0, SIBLINGS).map((c) => <TaxonCard key={c.key} child={c} />)}
+              </ul>
+            )}
+            {more(gp, rel.parent_siblings_total ?? others.length, Math.min(SIBLINGS, others.length))}
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}
 
 const byLang = (a, b) => (LANG_RANK[a.lang] ?? 2) - (LANG_RANK[b.lang] ?? 2)
 const plain = (t) => (t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()   // algunos textos del backbone traen HTML
-const sourceName = (s) => SOURCE_ES[s] || s
-const licenseName = (url) => {
-  const m = url?.match(/licenses\/([a-z-]+)\/([\d.]+)/i)
-  return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : url?.includes('publicdomain') ? 'Dominio público' : null
-}
 
 function TextSection({ type, items }) {
   const [all, setAll] = useState(false)
@@ -194,13 +229,7 @@ export default function SpeciesDetail({ speciesKey }) {
               <h2 className="folio-h2">Sonidos</h2>
               <ul className="sp-sounds">
                 {sounds.slice(0, 3).map((m, i) => (
-                  <li key={m.url}>
-                    <audio controls preload="none" src={m.url} aria-label={`Grabación ${i + 1} de ${data.name}`} />
-                    <p className="margin-note">
-                      {webUrl(m.source_url) ? <a href={webUrl(m.source_url)} target="_blank" rel="noreferrer">{sourceName(m.source)}</a> : sourceName(m.source)}
-                      {licenseName(m.license) && ` · ${licenseName(m.license)}`}
-                    </p>
-                  </li>
+                  <li key={m.url}><SoundPlayer sound={m} label={`grabación ${i + 1} de ${data.name}`} /></li>
                 ))}
               </ul>
               {sounds.length > 3 && rel.parent && (
@@ -241,27 +270,14 @@ export default function SpeciesDetail({ speciesKey }) {
             </>
           )}
 
-          {(rel.siblings?.length > 0 || rel.parent_siblings?.length > 0) && (
-            <>
-              <h2 className="folio-h2">Parentesco</h2>
-              {rel.siblings?.length > 0 && rel.parent && (
-                <div className="sp-kin">
-                  <p className="margin-note">Otras especies de <Link to={`/taxon/${rel.parent.rank}/${rel.parent.key}`} className="taxon-name binomial">{rel.parent.name}</Link></p>
-                  <ul>{rel.siblings.slice(0, SIBLINGS).map((s) => <li key={s.key}><Link className="binomial" to={`/species/${s.key}`}>{s.name}</Link></li>)}</ul>
-                  {rel.siblings.length > SIBLINGS && <Link to={`/taxon/${rel.parent.rank}/${rel.parent.key}`}>y {rel.siblings.length - SIBLINGS} más</Link>}
-                </div>
-              )}
-              {rel.parent_siblings?.length > 0 && rel.grandparent && (
-                <div className="sp-kin">
-                  <p className="margin-note">Otros géneros de <Link to={`/taxon/${rel.grandparent.rank}/${rel.grandparent.key}`}>{rel.grandparent.name}</Link></p>
-                  <ul>{rel.parent_siblings.slice(0, SIBLINGS).map((g) => <li key={g.key}><Link className="binomial" to={`/taxon/${g.rank}/${g.key}`}>{g.name}</Link></li>)}</ul>
-                  {rel.parent_siblings.length > SIBLINGS && <Link to={`/taxon/${rel.grandparent.rank}/${rel.grandparent.key}`}>y {rel.parent_siblings.length - SIBLINGS} más</Link>}
-                </div>
-              )}
-            </>
-          )}
         </aside>
       </div>
+
+      {rel.parent && <Kinship species={data} rel={rel} card={{
+        key: data.key, name: data.name, rank: 'species', conservation: iucn, common_names: namesEs,
+        flags: { images: images.length, sounds: sounds.length, countries: countries.length,
+          descriptions: data.descriptions.filter((d) => d.type !== 'reference').length },
+      }} />}
 
       {lightbox != null && (
         <ImageLightbox items={images} index={lightbox} onClose={() => setLightbox(null)} speciesName={data.name} />

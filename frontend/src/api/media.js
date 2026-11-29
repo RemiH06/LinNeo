@@ -23,3 +23,12 @@ export function thumb(url, width = 330) {
 // Enlaces que vienen de los datos (GBIF y demás fuentes): solo http(s). Un
 // `javascript:` en un dato no correría (CSP), pero tampoco debe quedar como enlace.
 export const webUrl = (url) => (/^https?:\/\//i.test(url ?? '') ? url : null)
+
+const SOURCE_ES = { wikipedia: 'Wikipedia', fishbase: 'FishBase', powo: 'Plants of the World Online', wikimedia_commons: 'Wikimedia Commons', xeno_canto: 'xeno-canto' }
+export const sourceName = (s) => SOURCE_ES[s] || s
+
+// "https://creativecommons.org/licenses/by-nc-sa/4.0/" -> "CC BY-NC-SA 4.0"
+export const licenseName = (url) => {
+  const m = url?.match(/licenses\/([a-z-]+)\/([\d.]+)/i)
+  return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : url?.includes('publicdomain') ? 'Dominio público' : null
+}

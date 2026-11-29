@@ -158,24 +158,27 @@ def texts(con):
 def media(con):
     sources = {
         "wikimedia": f"""SELECT taxonID, url, media_type, NULL, NULL, license, source_name,
-                         source_url FROM {enriched('wikimedia')}""",
+                         source_url, NULL, NULL FROM {enriched('wikimedia')}""",
         "gbif_images": f"""SELECT taxonID, url, 'image', title, creator, license, source_name,
-                           NULL FROM {enriched('gbif_images')}""",
-        "xeno_canto": f"""SELECT taxonID, url, media_type, NULL, NULL, license, source_name,
-                          source_url FROM {enriched('xeno_canto')}""",
+                           NULL, NULL, NULL FROM {enriched('gbif_images')}""",
+        # preview: sonograma de xeno-canto; duration: "m:ss". Un CSV viejo sin ellas no exporta.
+        "xeno_canto": f"""SELECT taxonID, url, media_type, title, creator, license, source_name,
+                          source_url, preview, duration FROM {enriched('xeno_canto')}""",
     }
     for name, sql in sources.items():
         con.execute(f"""
             CREATE OR REPLACE TEMP TABLE m AS
             SELECT '{name}:' || row_number() OVER () AS id, * FROM (
                 SELECT * FROM ({sql})
-                     s(taxonID, url, media_type, title, creator, license, source_name, source_url)
+                     s(taxonID, url, media_type, title, creator, license, source_name, source_url,
+                   preview, duration)
                 QUALIFY row_number() OVER (PARTITION BY taxonID, url ORDER BY source_name) = 1
             )
         """)
         con.execute("INSERT INTO content SELECT DISTINCT taxonID, media_type FROM m")
         copy(con, """SELECT id AS ":ID(Media)", url, media_type, title, creator, license,
-                     source_name, source_url, 'Media' AS ":LABEL" FROM m""", f"media_{name}")
+                     source_name, source_url, preview, duration, 'Media' AS ":LABEL" FROM m""",
+             f"media_{name}")
         copy(con, """SELECT taxonID AS ":START_ID(Taxon)", id AS ":END_ID(Media)",
                      'HAS_MEDIA' AS ":TYPE" FROM m""", f"rel_media_{name}")
 

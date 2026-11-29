@@ -11,7 +11,7 @@ import { isoToName, CONTINENT_ES } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
 import MarginMap from '../components/MarginMap'
 import Brace from '../components/Brace'
-import TaxonEntry from '../components/TaxonEntry'
+import TaxonCard from '../components/TaxonCard'
 import LoadingSpinner from '../components/LoadingSpinner'
 import '../theme/taxon.css'
 
@@ -149,7 +149,7 @@ export default function MapCountry() {
                 <h3>{g.kingdom}</h3>
                 <span className="n">{fmt(g.n)}</span>
               </div>
-              <Brace><ul className="entries">{g.items.map((s) => <TaxonEntry key={s.key} child={s} />)}</ul></Brace>
+              <Brace><ul className="cards">{g.items.map((s) => <TaxonCard key={s.key} child={s} />)}</ul></Brace>
             </div>
           ))}
           {!loading && species.length === 0 && <p className="taxon-count">Sin especies registradas.</p>}

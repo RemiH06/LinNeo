@@ -86,7 +86,26 @@ body {
   font-variant-numeric: oldstyle-nums;
   transition: background-color var(--t-base) var(--ease-out), color var(--t-base) var(--ease-out);
 }
-body::before, body::after { content: none; display: none; }   /* fondos de los temas viejos */
+body::after { content: none; display: none; }   /* fondos de los temas viejos */
+
+/* Fondo (RF-07): una capa fija del pigmento del reino recortada por una textura en
+   grises pre-renderizada (scripts/texturas.py). De día, manchas de papel viejo; de
+   noche, grano de cianotipo. Fija y aparte del contenido: el scroll no la repinta.
+   Opacidad .04: ningún texto con 7:1 baja de 7:1 de día; de noche `danger` (7.01)
+   queda en 6.5 sobre el peor punto de grano (cálculo en steps.md, 7.3). */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--k-ink);
+  -webkit-mask: url(/textures/papel.webp) center / cover no-repeat;
+  mask: url(/textures/papel.webp) center / cover no-repeat;
+  opacity: .04;
+}
+body.dark::before {
+  -webkit-mask: url(/textures/cianotipo.webp) 0 0 / 384px 384px repeat;
+  mask: url(/textures/cianotipo.webp) 0 0 / 384px 384px repeat;
+  opacity: .04;
+}
+@media print { body::before { display: none; } }
 
 h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; letter-spacing: 0; text-transform: none; }
 a { color: var(--accent); text-underline-offset: .18em; text-decoration-thickness: 1px; }
@@ -196,3 +215,23 @@ mark { background: none; color: var(--accent); text-decoration: underline; text-
   border: 1px solid var(--border); border-radius: 3px; background: var(--paper2);
 }
 .keys-note { margin: 18px 0 12px; font-size: var(--fs-meta); font-style: italic; color: var(--ink2); }
+
+/* ── Reproductor (SoundPlayer): ficha y atril ── */
+.player { display: grid; gap: 6px; }
+.player-track { position: relative; height: 24px; }
+.player-track.has-sono { height: 64px; background: var(--paper2); border: 1px solid var(--rule); overflow: hidden; }
+.player-track img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; mix-blend-mode: multiply; filter: grayscale(1) contrast(1.15); }
+body.dark .player-track img { mix-blend-mode: screen; filter: grayscale(1) invert(1) contrast(1.1); }
+.player-track.has-sono::after {   /* aguja */
+  content: ''; position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; margin-left: -1px;
+  background: var(--k-ink); pointer-events: none;
+}
+.player-track input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; accent-color: var(--accent); }
+.player-track.has-sono input[type="range"] { opacity: 0; cursor: pointer; }
+.player-track.has-sono:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.player-controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.player-controls .ctl { min-height: 28px; font-size: var(--fs-meta); }
+.player-toggle { min-width: 5.5em; text-align: left; }
+.player-time { font-family: var(--code); font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.player-vol input { width: 72px; accent-color: var(--accent); }
+.player-credit { margin: 0; font-size: var(--fs-meta); line-height: 1.45; color: var(--ink2); }

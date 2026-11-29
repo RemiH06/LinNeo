@@ -99,7 +99,7 @@ export default function SoundTree() {
   function listen(node) {
     setTabs((prev) => (prev.some((t) => t.id === node.id) || prev.length >= MAX_TABS ? prev : [...prev, {
       id: node.id, name: node.name, image: node.image || null, kingdom: node.kingdom,
-      soundUrl: node.sounds[0], speciesKey: node.key, commonName: node.common_names?.[0],
+      sound: typeof node.sounds[0] === 'string' ? { url: node.sounds[0] } : node.sounds[0], speciesKey: node.key, commonName: node.common_names?.[0],
     }]))
   }
 

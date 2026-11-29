@@ -29,6 +29,15 @@ TAXON_FLAGS = """{
     species: %(v)s.speciesCount, images: %(v)s.withImage, sounds: %(v)s.withSound,
     descriptions: %(v)s.withText, common_names: %(v)s.withCommonName
 }"""
+# Un hijo en una lista (lámina, parientes): la especie con su contenido, el taxón con sus conteos.
+CHILD = """CASE WHEN %(v)s:Species THEN %(v)s {
+    .name, key: %(v)s.taxonID, .rank, conservation: %(v)s.conservation_overall_code,
+    images: COLLECT { MATCH (%(v)s)-[:HAS_MEDIA]->(m:Media) WHERE m.media_type = 'image'
+                      RETURN m.url LIMIT 5 },
+    common_names: %(v)s.commonNames, langs: %(v)s.commonNamesLanguages,
+    countries: COLLECT { MATCH (%(v)s)-[:FOUND_IN]->(co) RETURN co.key },
+    flags: """ + SPECIES_FLAGS + """
+} ELSE %(v)s { .name, key: %(v)s.taxonID, .rank, flags: """ + TAXON_FLAGS + """ } END"""
 FIRST_IMAGE = ("head(COLLECT { MATCH (%(v)s)-[:HAS_MEDIA]->(m:Media) WHERE m.media_type = 'image' "
                "RETURN m.url LIMIT 1 })")
 
@@ -215,7 +224,7 @@ def species_detail(key):
                    AS descriptions,
                COLLECT { MATCH (s)-[:HAS_MEDIA]->(m)
                          RETURN m {type: m.media_type, .url, .title, .creator, .license,
-                                   source: m.source_name, .source_url} } AS media,
+                                   source: m.source_name, .source_url, .preview, .duration} } AS media,
                COLLECT { MATCH (s)-[f:FOUND_IN]->(c)
                          RETURN {country: c.key, establishment_means: f.establishment_means,
                                  occurrence_status: f.occurrence_status,
@@ -243,21 +252,33 @@ def lineage(key):
 
 def relatives(key, limit=40):
     """Padre y abuelo reales de una especie (con su `rank`, que no siempre es género y
-    familia: el backbone salta rangos), sus hermanas y los hermanos del padre."""
-    rows = _run("""
-        MATCH (p:Taxon)-[:HAS_CHILD]->(s:Taxon {taxonID: $key})
+    familia: el backbone salta rangos), sus hermanas y los hermanos del padre, como
+    hijos de lámina (mismos campos que `taxon_node`) y con sus totales. Los hermanos
+    del padre van de más a menos especies: con el límite quedan los grupos grandes."""
+    rows = _run(f"""
+        MATCH (p:Taxon)-[:HAS_CHILD]->(s:Taxon {{taxonID: $key}})
         OPTIONAL MATCH (gp:Taxon)-[:HAS_CHILD]->(p)
         RETURN CASE WHEN gp IS NULL THEN null
-                    ELSE {name: gp.name, key: gp.taxonID, rank: gp.rank} END AS grandparent,
-               {name: p.name, key: p.taxonID, rank: p.rank} AS parent,
-               COLLECT { MATCH (gp)-[:HAS_CHILD]->(x) WHERE x <> p
-                         RETURN {name: x.name, key: x.taxonID, rank: x.rank}
-                         ORDER BY x.name LIMIT $lim } AS parent_siblings,
-               COLLECT { MATCH (p)-[:HAS_CHILD]->(x) WHERE x <> s
-                         RETURN {name: x.name, key: x.taxonID, rank: x.rank}
-                         ORDER BY x.name LIMIT $lim } AS siblings
+                    ELSE {{name: gp.name, key: gp.taxonID, rank: gp.rank}} END AS grandparent,
+               {_f(CHILD, 'p')} AS parent,
+               COUNT {{ (gp)-[:HAS_CHILD]->() }} - 1 AS parent_siblings_total,
+               COUNT {{ (p)-[:HAS_CHILD]->() }} - 1 AS siblings_total,
+               COLLECT {{ MATCH (gp)-[:HAS_CHILD]->(x) WHERE x <> p
+                         WITH x ORDER BY x.speciesCount DESC, x.name LIMIT $lim
+                         RETURN {_f(CHILD, 'x')} }} AS parent_siblings,
+               COLLECT {{ MATCH (p)-[:HAS_CHILD]->(x) WHERE x <> s
+                         WITH x ORDER BY x.name LIMIT $lim
+                         RETURN {_f(CHILD, 'x')} }} AS siblings
     """, key=key, lim=limit)
-    return rows[0] if rows else {}
+    if not rows:
+        return {}
+    r = rows[0]
+    r["parent"] = _child(r["parent"])
+    r["parent_siblings"] = [_child(x) for x in r["parent_siblings"]]
+    r["siblings"] = [_child(x) for x in r["siblings"]]
+    if r["grandparent"] is None:
+        r["parent_siblings_total"] = 0
+    return r
 
 
 # ── Taxón superior ──
@@ -277,6 +298,15 @@ def _taxon(key):
     return rows[0] if rows else None
 
 
+def _child(c):
+    """Termina en Python un hijo proyectado con CHILD."""
+    if "images" in c:
+        c["image"] = c["images"][0] if c["images"] else None
+        c["flags"]["countries"] = len(c["countries"])
+        c["common_names"] = _by_language(c["common_names"], c.pop("langs"))
+    return c
+
+
 def taxon_node(key, offset=0, limit=500):
     """Un taxón con sus hijos directos (paginados), su linaje y sus países."""
     node = _taxon(key)
@@ -288,22 +318,9 @@ def taxon_node(key, offset=0, limit=500):
         MATCH (n:Taxon {{taxonID: $key}})-[:HAS_CHILD]->(c)
         WITH c ORDER BY [i IN range(0, size($ranks) - 1) WHERE $ranks[i] = c.rank][0], c.name
         SKIP $offset LIMIT $limit
-        RETURN CASE WHEN c:Species THEN c {{
-                   .name, key: c.taxonID, .rank, conservation: c.conservation_overall_code,
-                   images: COLLECT {{ MATCH (c)-[:HAS_MEDIA]->(m:Media) WHERE m.media_type = 'image'
-                                     RETURN m.url LIMIT 5 }},
-                   common_names: c.commonNames, langs: c.commonNamesLanguages,
-                   countries: COLLECT {{ MATCH (c)-[:FOUND_IN]->(co) RETURN co.key }},
-                   flags: {_f(SPECIES_FLAGS, 'c')}
-               }} ELSE c {{ .name, key: c.taxonID, .rank, flags: {_f(TAXON_FLAGS, 'c')} }}
-               END AS child
+        RETURN {_f(CHILD, 'c')} AS child
     """, key=key, offset=offset, limit=limit, ranks=list(RANKS))
-    children = [r["child"] for r in rows]
-    for c in children:
-        if "images" in c:
-            c["image"] = c["images"][0] if c["images"] else None
-            c["flags"]["countries"] = len(c["countries"])
-            c["common_names"] = _by_language(c["common_names"], c.pop("langs"))
+    children = [_child(r["child"]) for r in rows]
     ranks = _run("""
         MATCH (:Taxon {taxonID: $key})-[:HAS_CHILD]->(c)
         RETURN c.rank AS rank, count(*) AS n
@@ -350,8 +367,10 @@ def taxon_gallery(key, offset=0, limit=250):
 
 
 def _sound_card(v):
+    """Hasta 3 grabaciones con lo que el reproductor muestra (crédito, licencia, sonograma)."""
     return (f"COLLECT {{ MATCH ({v})-[:HAS_MEDIA]->(m:Media) WHERE m.media_type = 'sound' "
-            f"RETURN m.url }} AS sounds, {_f(FIRST_IMAGE, v)} AS image")
+            f"RETURN m {{.url, .title, .creator, .license, source: m.source_name, .source_url, "
+            f".preview, .duration}} ORDER BY m.url LIMIT 3 }} AS sounds, {_f(FIRST_IMAGE, v)} AS image")
 
 
 @cached_big

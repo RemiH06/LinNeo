@@ -131,7 +131,8 @@ def load_fixture(driver):
                 k=key, url=f"https://img/{key}/{i}.jpg")
         for i in range(sp["sounds"]):
             driver.execute_query("""MATCH (s:Taxon {taxonID: $k})
-                CREATE (s)-[:HAS_MEDIA]->(:Media {media_type: 'sound', url: $url})""",
+                CREATE (s)-[:HAS_MEDIA]->(:Media {media_type: 'sound', url: $url, creator: 'Ana Grabadora',
+                                                 source_name: 'xeno_canto', duration: '0:42'})""",
                 k=key, url=f"https://snd/{key}/{i}.mp3")
         for kind in sp["texts"]:
             driver.execute_query("""MATCH (s:Taxon {taxonID: $k})
@@ -186,6 +187,12 @@ class ApiTest(unittest.TestCase):
         rel = s["relatives"]
         self.assertEqual((rel["parent"]["key"], rel["grandparent"]["key"]), (2435194, 9703))
         self.assertEqual([x["key"] for x in rel["siblings"]], [LEO])
+        leo = rel["siblings"][0]  # mismos campos que un hijo de lámina
+        self.assertEqual((leo["flags"]["images"], leo["common_names"], leo["conservation"]),
+                         (1, ["lion"], "VU"))
+        self.assertEqual((rel["siblings_total"], rel["parent_siblings_total"], rel["parent_siblings"]),
+                         (1, 0, []))
+        self.assertEqual(rel["parent"]["flags"]["species"], 2)
 
     def test_key_out_of_int64(self):
         self.get("/species/99999999999999999999", status=422)  # antes, 500 del driver
@@ -239,7 +246,8 @@ class ApiTest(unittest.TestCase):
     def test_sounds(self):
         s = self.get("/taxon/1/sounds")
         leaf = next(n for n in s["nodes"] if n["key"] == ONCA)
-        self.assertEqual(leaf["sounds"], [f"https://snd/{ONCA}/0.mp3"])
+        self.assertEqual([x["url"] for x in leaf["sounds"]], [f"https://snd/{ONCA}/0.mp3"])
+        self.assertEqual(leaf["sounds"][0]["creator"], "Ana Grabadora")
         self.assertEqual(leaf["common_names"][0], "yaguar")  # español primero
         self.assertEqual(s["root_id"], "kingdom:1")
         self.assertEqual(len(s["edges"]), 6)  # Animalia ... Panthera onca

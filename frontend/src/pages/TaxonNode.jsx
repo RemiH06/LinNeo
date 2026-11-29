@@ -5,7 +5,7 @@ import { useSetKingdom } from '../theme/KingdomContext'
 import { isoToName, ISO_CONTINENT, CONTINENT_ES } from '../geo/countries'
 import SiteHeader from '../components/SiteHeader'
 import Brace from '../components/Brace'
-import TaxonEntry from '../components/TaxonEntry'
+import TaxonCard from '../components/TaxonCard'
 import MarginMap from '../components/MarginMap'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { useOpenNth } from '../hooks/useKeyboardShortcuts'
@@ -194,7 +194,7 @@ export default function TaxonNode({ nodeKey }) {
                   {gap && <p className="rank-gap">Sin {rankName(nextRank).toLowerCase()} en el backbone de GBIF</p>}
                 </div>
                 <Brace>
-                  <ul className="entries">{g.items.map((c) => <TaxonEntry key={c.key} child={c} />)}</ul>
+                  <ul className="cards">{g.items.map((c) => <TaxonCard key={c.key} child={c} />)}</ul>
                 </Brace>
               </div>
             )
