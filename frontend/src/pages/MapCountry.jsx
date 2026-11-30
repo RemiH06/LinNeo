@@ -138,7 +138,7 @@ export default function MapCountry() {
           {(anyFilter || partial) && (
             <p className="taxon-count">
               {anyFilter ? `${fmt(filtered.length)} con estos filtros, de ` : 'Van '}
-              {fmt(species.length)} cargadas{partial && ` de ${fmt(total)}`}.
+              {fmt(species.length)} cargadas{partial && ` de ${fmt(total)}, primero las de más registros en GBIF`}.
             </p>
           )}
           {loading && <p className="taxon-count">Cargando…</p>}

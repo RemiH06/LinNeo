@@ -597,26 +597,29 @@ def graph_focus(key, children=60, grandchildren=15):
 # ── Geografía y totales ──
 
 def country_node(code, offset=0, limit=500, kingdom=None):
-    """Especies presentes en un país (paginadas), con su desglose por reino.
+    """Especies con registros en un país (paginadas, de más a menos registros), con su
+    desglose por reino precalculado en el nodo (04_export).
 
     kingdom filtra en la consulta: filtrar en el front solo vería la primera página.
     """
-    code = code.strip().upper()
+    return _country_node(code.strip().upper(), offset, limit, kingdom)
+
+
+@cached_big
+def _country_node(code, offset, limit, kingdom):
     rows = _run("""
         MATCH (co:Country {key: $code})
         OPTIONAL MATCH (co)-[:PART_OF]->(cont)
         RETURN co.name AS name, cont.name AS continent,
-               COLLECT { MATCH (s:Species)-[:FOUND_IN]->(co)
-                         WITH s.kingdom AS kingdom, count(*) AS n ORDER BY n DESC
-                         RETURN {kingdom: kingdom, n: n} } AS by_kingdom
+               coalesce(co.kingdoms, []) AS kingdoms, coalesce(co.kingdomCounts, []) AS counts
     """, code=code)
     if not rows:
         return None
     species = _run(f"""
-        MATCH (s:Species)-[:FOUND_IN]->(:Country {{key: $code}})
+        MATCH (s:Species)-[f:FOUND_IN]->(:Country {{key: $code}})
         WHERE $kingdom IS NULL OR s.kingdom = $kingdom
-        WITH s ORDER BY s.name SKIP $offset LIMIT $limit
-        RETURN s {{.name, key: s.taxonID, .rank, .kingdom,
+        WITH s, f ORDER BY f.records DESC, s.name SKIP $offset LIMIT $limit
+        RETURN s {{.name, key: s.taxonID, .rank, .kingdom, records: f.records,
                   conservation: s.conservation_overall_code, common_names: s.commonNames,
                   langs: s.commonNamesLanguages,
                   image: {_f(FIRST_IMAGE, 's')}, flags: {_f(SPECIES_FLAGS, 's')}}} AS sp
@@ -624,11 +627,12 @@ def country_node(code, offset=0, limit=500, kingdom=None):
     for r in species:
         r["sp"]["common_names"] = _by_language(r["sp"]["common_names"], r["sp"].pop("langs"))
     row = rows[0]
+    by_kingdom = [{"kingdom": k, "n": n} for k, n in zip(row["kingdoms"], row["counts"])]
     return {"key": code, "name": row["name"], "rank": "country", "continent": row["continent"],
-            "species_count": sum(k["n"] for k in row["by_kingdom"]),
-            "by_kingdom": row["by_kingdom"], "children": [r["sp"] for r in species],
+            "species_count": sum(k["n"] for k in by_kingdom),
+            "by_kingdom": by_kingdom, "children": [r["sp"] for r in species],
             "child_rank": "species", "offset": offset, "kingdom": kingdom,
-            "children_total": sum(k["n"] for k in row["by_kingdom"] if kingdom in (None, k["kingdom"]))}
+            "children_total": sum(k["n"] for k in by_kingdom if kingdom in (None, k["kingdom"]))}
 
 
 def stats():

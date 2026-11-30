@@ -156,14 +156,19 @@ def texts(con):
 
 
 def media(con):
+    # Un CSV de xeno-canto anterior a 7.2 no trae crédito ni sonograma: van en NULL y el
+    # reproductor muestra barra simple y "Autor en la fuente" hasta re-correr el fetcher.
+    xc_cols = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM {enriched('xeno_canto')}").fetchall()}
+    xc = lambda c: c if c in xc_cols else "NULL"
     sources = {
         "wikimedia": f"""SELECT taxonID, url, media_type, NULL, NULL, license, source_name,
                          source_url, NULL, NULL FROM {enriched('wikimedia')}""",
         "gbif_images": f"""SELECT taxonID, url, 'image', title, creator, license, source_name,
                            NULL, NULL, NULL FROM {enriched('gbif_images')}""",
-        # preview: sonograma de xeno-canto; duration: "m:ss". Un CSV viejo sin ellas no exporta.
-        "xeno_canto": f"""SELECT taxonID, url, media_type, title, creator, license, source_name,
-                          source_url, preview, duration FROM {enriched('xeno_canto')}""",
+        # preview: sonograma de xeno-canto; duration: "m:ss".
+        "xeno_canto": f"""SELECT taxonID, url, media_type, {xc('title')}, {xc('creator')}, license,
+                          source_name, source_url, {xc('preview')}, {xc('duration')}
+                          FROM {enriched('xeno_canto')}""",
     }
     for name, sql in sources.items():
         con.execute(f"""
@@ -203,14 +208,25 @@ def geography(con):
                    FROM {enriched('wcvp')} GROUP BY ALL) w USING (taxonID, country_key)
         GROUP BY o.taxonID, o.country_key
     """)
+    # Especies por reino en cada país, de más a menos: la lámina de país las lee del nodo
+    # (contarlas en vivo recorre hasta 275 mil FOUND_IN, 0.3 s en EE. UU.).
     con.execute(f"""
         CREATE TEMP TABLE countries AS
-        SELECT DISTINCT d.country_key, coalesce(m.continent, 'Unknown') AS continent
-        FROM distribution d
+        SELECT c.country_key, coalesce(m.continent, 'Unknown') AS continent,
+               k.kingdoms, k.kingdom_counts   -- NULL (sin propiedad) si no hay especies
+        FROM (SELECT DISTINCT country_key FROM distribution) c
+        LEFT JOIN (SELECT country_key, list(kingdom ORDER BY n DESC, kingdom) AS kingdoms,
+                          list(n ORDER BY n DESC, kingdom) AS kingdom_counts
+                   FROM (SELECT d.country_key, t.kingdom, count(*) AS n
+                         FROM distribution d JOIN read_parquet('{TAXA.as_posix()}') t USING (taxonID)
+                         WHERE t.rank = 'species' GROUP BY ALL)
+                   GROUP BY country_key) k USING (country_key)
         LEFT JOIN read_csv('{mapping}', header=true) m USING (country_key)
     """)
-    copy(con, """SELECT country_key AS ":ID(Country)", country_key AS key, country_key AS name,
-                 'Country' AS ":LABEL" FROM countries""", "countries")
+    copy(con, f"""SELECT country_key AS ":ID(Country)", country_key AS key, country_key AS name,
+                  {clean_list('kingdoms')} AS "kingdoms:string[]",
+                  array_to_string(kingdom_counts, chr(31)) AS "kingdomCounts:long[]",
+                  'Country' AS ":LABEL" FROM countries""", "countries")
     copy(con, """SELECT DISTINCT continent AS ":ID(Continent)", continent AS name,
                  'Continent' AS ":LABEL" FROM countries""", "continents")
     copy(con, """SELECT country_key AS ":START_ID(Country)", continent AS ":END_ID(Continent)",

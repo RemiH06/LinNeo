@@ -143,6 +143,12 @@ def load_fixture(driver):
                 CREATE (s)-[:FOUND_IN {records: $n, observations: $n, specimens: 0,
                                        inaturalist: $n / 2, ebird: 0, status: ''}]->(c)""",
                 k=key, code=code, n=n)
+    # Lo que 04_export precalcula en cada país: especies por reino, de más a menos.
+    driver.execute_query("""MATCH (co:Country)
+        OPTIONAL MATCH (s:Species)-[:FOUND_IN]->(co)
+        WITH co, s.kingdom AS k, count(s) AS n ORDER BY n DESC, k
+        WITH co, [x IN collect({k: k, n: n}) WHERE x.n > 0] AS ks
+        SET co.kingdoms = [x IN ks | x.k], co.kingdomCounts = [x IN ks | x.n]""")
     driver.execute_query("CALL db.awaitIndexes(60)")
 
 
@@ -328,6 +334,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((c["continent"], c["species_count"]), ("North America", 1))
         self.assertEqual(c["by_kingdom"], [{"kingdom": "Animalia", "n": 1}])
         self.assertEqual((c["children_total"], c["children"][0]["common_names"][0]), (1, "yaguar"))
+        self.assertEqual(c["children"][0]["records"], 6616)
         c = self.get("/map/country/MX?kingdom=Plantae")
         self.assertEqual((c["children"], c["children_total"]), ([], 0))
         self.get("/map/country/zz", status=404)
