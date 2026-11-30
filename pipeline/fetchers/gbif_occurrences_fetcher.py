@@ -7,17 +7,21 @@ Una sola descarga agregada en GBIF: una fila por (especie, país) con el total d
 registros y su desglose (observación, espécimen, iNaturalist, eBird). iNaturalist
 (grado de investigación) y eBird ya vienen dentro de GBIF: no se suman aparte.
 
-Fuera: registros sin especie o sin país, ausencias, con problemas geoespaciales,
-especímenes vivos (zoológicos y jardines botánicos no son distribución) y fósiles.
-`specieskey` es la llave del backbone de GBIF (congelado en 2023-08-28, el mismo
-que usa LinNeo), así que casa directo con taxonID.
+Fuera: registros sin especie o sin país, ausencias (`occurrencestatus` es
+DETECTED / NOT_DETECTED, ya no PRESENT), con problemas geoespaciales, especímenes
+vivos (zoológicos y jardines botánicos no son distribución) y fósiles.
+
+La tabla SQL ya está organizada por Catalogue of Life (COL XR): `specieskey` trae
+llaves como "9L82" aunque el esquema diga INT, y `checklistKey` no aplica a las SQL
+downloads (probado 2026-11-29). Por eso sale el nombre de la especie con su reino,
+y 03_enrich lo casa por nombre contra el backbone de 2023 (sinónimos incluidos).
 
 Pide cuenta de GBIF.org: GBIF_USER (el usuario, no el correo) y GBIF_PASSWORD en
 el .env de la raíz. La descarga tarda de minutos a horas en armarse; la llave se
 guarda en download.json, así que cortar y volver a correr retoma la misma.
 
 Salida (biodiversity_data/gbif_occurrences/):
-  occurrence_counts.tsv  specieskey, countrycode, n, obs, esp, inat, ebird
+  occurrence_counts.tsv  species, kingdom, countrycode, n, obs, esp, inat, ebird
   download.json          llave, DOI, fecha y total, para citar (GBIF pide el DOI)
 """
 import json
@@ -43,16 +47,16 @@ OBSERVATION = "'HUMAN_OBSERVATION', 'MACHINE_OBSERVATION', 'OBSERVATION'"
 SPECIMEN = "'PRESERVED_SPECIMEN', 'MATERIAL_SAMPLE', 'MATERIAL_CITATION'"
 POLL_S = 120
 
-SQL = f"""SELECT specieskey, countrycode, COUNT(*) AS n,
+SQL = f"""SELECT species, kingdom, countrycode, COUNT(*) AS n,
   SUM(CASE WHEN basisofrecord IN ({OBSERVATION}) THEN 1 ELSE 0 END) AS obs,
   SUM(CASE WHEN basisofrecord IN ({SPECIMEN}) THEN 1 ELSE 0 END) AS esp,
   SUM(CASE WHEN datasetkey = '{INATURALIST}' THEN 1 ELSE 0 END) AS inat,
   SUM(CASE WHEN datasetkey = '{EBIRD}' THEN 1 ELSE 0 END) AS ebird
 FROM occurrence
-WHERE specieskey IS NOT NULL AND countrycode IS NOT NULL
-  AND occurrencestatus = 'PRESENT' AND hasgeospatialissues = FALSE
+WHERE species IS NOT NULL AND kingdom IS NOT NULL AND countrycode IS NOT NULL
+  AND occurrencestatus = 'DETECTED' AND hasgeospatialissues = FALSE
   AND basisofrecord <> 'LIVING_SPECIMEN' AND basisofrecord <> 'FOSSIL_SPECIMEN'
-GROUP BY specieskey, countrycode"""
+GROUP BY species, kingdom, countrycode"""
 BODY = {"format": "SQL_TSV_ZIP", "sql": " ".join(SQL.split()), "sendNotification": True}
 
 
@@ -112,8 +116,14 @@ def fetch(meta):
         with z.open(data[0]) as src, open(TSV.with_suffix(".part"), "wb") as dst:
             while chunk := src.read(1 << 20):
                 dst.write(chunk)
-    TSV.with_suffix(".part").replace(TSV)
     zpath.unlink()
+    # GBIF da SUCCEEDED aunque la consulta no devuelva filas (solo el encabezado).
+    with open(TSV.with_suffix(".part"), encoding="utf-8") as f:
+        if sum(1 for _ in zip(range(2), f)) < 2:
+            TSV.with_suffix(".part").unlink()
+            raise SystemExit(f"La descarga {meta['key']} salió vacía: revisar la consulta, "
+                             f"y borrar {STATE.name} para pedir otra.")
+    TSV.with_suffix(".part").replace(TSV)
     state = {"key": meta["key"], "doi": meta.get("doi"), "created": meta.get("created"),
              "total_records": meta.get("totalRecords"), "license": meta.get("license"),
              "sql": BODY["sql"]}

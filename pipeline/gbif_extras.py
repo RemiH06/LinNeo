@@ -131,13 +131,13 @@ CONSERVATION = f"""(
 
 
 # Registros por especie y país de la SQL download (fetchers/gbif_occurrences_fetcher.py).
-# specieskey es la llave del backbone: se casa por ID.
+# La llave es "nombre|reino" (COL XR): 03_enrich la casa por nombre dentro de ese reino.
 OCCURRENCES = f"""(
-    SELECT specieskey AS species_key, upper(countrycode) AS country_key,
+    SELECT species || '|' || kingdom AS species_key, upper(countrycode) AS country_key,
            TRY_CAST(n AS BIGINT) AS records, TRY_CAST(obs AS BIGINT) AS observations,
            TRY_CAST(esp AS BIGINT) AS specimens, TRY_CAST(inat AS BIGINT) AS inaturalist,
            TRY_CAST(ebird AS BIGINT) AS ebird
     FROM read_csv('{(DATA / "gbif_occurrences" / "occurrence_counts.tsv").as_posix()}', delim='	',
                   header=true, quote='', escape='', all_varchar=true)
-    WHERE TRY_CAST(specieskey AS BIGINT) IS NOT NULL AND length(countrycode) = 2
+    WHERE coalesce(species, '') <> '' AND coalesce(kingdom, '') <> '' AND length(countrycode) = 2
 )"""

@@ -45,7 +45,8 @@ WCVP = f"""(
 
 # route: wiki_url (título en source_url), wiki_name (título = nombre de la llave),
 # wikidata (item), name (nombre de la llave vieja de GBIF, con contexto de reino),
-# sciname (la llave es el nombre científico), id (la llave ya es de GBIF).
+# sciname (la llave es el nombre científico), name_kingdom (la llave es "nombre|reino"),
+# id (la llave ya es de GBIF).
 SOURCES = [
     ("wikipedia", csv("descriptions/wikipedia_descriptions.csv"), "wiki_url", None),
     ("wikimedia", csv("images/wikimedia_images.csv"), "wiki_name", None),
@@ -59,7 +60,7 @@ SOURCES = [
     ("gbif_types", gbif.TYPES, "id", None),
     ("gbif_vernacular_es", gbif.VERNACULAR_ES, "id", None),
     ("conservation", gbif.CONSERVATION, "id", None),
-    ("occurrences", gbif.OCCURRENCES, "id", None),
+    ("occurrences", gbif.OCCURRENCES, "name_kingdom", None),
     ("wcvp", WCVP, "sciname", "Plantae"),
 ]
 
@@ -98,7 +99,8 @@ def build_queries(con, source, route, kingdom):
                {", src.lang, src.source_url" if route == "wiki_url" else ""}
                {", src.wikidata_id" if route == "wikidata" else ""}
                FROM {source} src"""
-    context = f"'{kingdom}'" if kingdom else "NULL"
+    context = ("split_part(s.qkey, '|', 2)" if route == "name_kingdom"
+               else f"'{kingdom}'" if kingdom else "NULL")
     gbif = {
         "wiki_url": ("w.gbif", """LEFT JOIN wd_title w ON w.lang = s.lang
                      AND w.title = url_decode(regexp_extract(s.source_url, '/wiki/(.*)$', 1))"""),
@@ -106,9 +108,11 @@ def build_queries(con, source, route, kingdom):
         "wikidata": ("w.gbif", "LEFT JOIN wd_gbif w ON w.item = s.wikidata_id"),
         "name": ("NULL::BIGINT", ""),
         "sciname": ("NULL::BIGINT", ""),
+        "name_kingdom": ("NULL::BIGINT", ""),
         "id": ("s.k", ""),
     }[route]
-    name = {"id": "NULL::VARCHAR", "sciname": "s.qkey"}.get(route, "b.name")
+    name = {"id": "NULL::VARCHAR", "sciname": "s.qkey",
+            "name_kingdom": "split_part(s.qkey, '|', 1)"}.get(route, "b.name")
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE q AS
         SELECT s.qkey, {gbif[0]} AS gbif, {name} AS name, {context}::VARCHAR AS kingdom
