@@ -1,0 +1,11 @@
+# Unidad de usuario en frambuesa-yi: ~/.config/systemd/user/ (instalar con ops/vigia/instalar.sh).
+[Unit]
+Description=Vigía de linneo.remlam.dev
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/linneo-vigia.sh
+TimeoutStartSec=120
+ReadWritePaths=-/var/lib/bakery/latidos
+ExecStopPost=/usr/bin/python3 -I /opt/bakery-agente/agente.py latido linneo vigia --cada 5m --unidad %N
