@@ -1,0 +1,13 @@
+/* Créditos y licencias: lista de fuentes con su licencia y su cita. */
+.credits section { margin-top: 40px; }
+.credit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; max-width: 46rem; }
+.credit-list h3 { font: 400 var(--fs-h3)/1.25 var(--display); margin: 0 0 4px; }
+.credit-list p { margin: 0 0 4px; }
+.credit-meta { font-size: var(--fs-small); color: var(--ink2); }
+.credit-cite { font-size: var(--fs-small); font-style: italic; color: var(--ink2); }
+.credit-pairs { display: grid; gap: 10px; max-width: 46rem; margin: 0 0 16px; }
+.credit-pairs div { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); gap: 4px 20px; }
+.credit-pairs.compact div { grid-template-columns: minmax(0, 16rem) auto; }
+.credit-pairs dt { color: var(--ink); }
+.credit-pairs dd { margin: 0; color: var(--ink2); }
+@media (max-width: 640px) { .credit-pairs div, .credit-pairs.compact div { grid-template-columns: 1fr; } }

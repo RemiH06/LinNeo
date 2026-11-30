@@ -5,7 +5,8 @@
 Por ruta, en modo día y noche, a 1440 y 390 px: contraste de cada texto visible contra su
 fondo efectivo (WCAG 1.4.3), nombre accesible de botones y enlaces, alt de imágenes, orden
 de encabezados, letra < 12 px y zonas táctiles < 24 × 24 px (WCAG 2.5.8; un enlace dentro de
-un renglón de texto está exento). Los colores se resuelven pintándolos en un canvas, así
+un renglón de texto está exento, igual que el mapa del mundo y el minigrafo de parentesco:
+sus enlaces están fuera del tabulador y la página trae la lista equivalente). Los colores se resuelven pintándolos en un canvas, así
 entran oklab, color-mix y variables. Necesita Vite en 5135 y la API en 8035.
 """
 import sys
@@ -18,6 +19,7 @@ RUTAS = {
     "inicio": "/", "especie": "/species/5219426", "familia": "/taxon/family/9703", "reino": "/taxon/kingdom/1",
     "galeria": "/taxon/family/9703/gallery", "sonidos": "/taxon/family/5290/sounds", "infografia": "/taxon/family/5290/infographic",
     "busqueda": "/search?q=jaguar", "mapa": "/map", "continente": "/map/Europe", "pais": "/map/country/MX",
+    "creditos": "/creditos",
 }
 SOLO = sys.argv[1].split(",") if len(sys.argv) > 1 else None
 
@@ -71,7 +73,7 @@ AUDIT = r"""() => {
       // un checkbox o radio dentro de su <label> se activa tocando toda la etiqueta
       const r = (el.matches('input[type=checkbox], input[type=radio]') && el.closest('label') ? el.closest('label') : el).getBoundingClientRect()
       const inlineText = s.display === 'inline' && el.closest('p, li, dd, figcaption, span') && el.tagName === 'A'
-      if (!inlineText && (r.width < 24 || r.height < 24) && !el.closest('.world-map') && el.type !== 'range')
+      if (!inlineText && (r.width < 24 || r.height < 24) && !el.closest('.world-map, .kin-graph') && el.type !== 'range')
         out.tactil.push(`${Math.round(r.width)}×${Math.round(r.height)} <${el.tagName.toLowerCase()} class="${el.className}">${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)}`)
     }
     if (el.tagName === 'IMG' && !el.hasAttribute('alt')) out.alt.push(el.src.slice(-40))

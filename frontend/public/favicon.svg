@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+  <!-- Isotipo de LinNeo: la llave { de Libre Caslon Text 700 (OFL), como trazado. -->
+  <style>
+    .tile { fill: #1F3F6B } .brace { fill: #EDEAE3 }
+    @media (prefers-color-scheme: dark) { .tile { fill: #EADCB4 } .brace { fill: #0B1E39 } }
+  </style>
+  <rect class="tile" width="1200" height="1200" rx="200"/>
+  <path class="brace" transform="translate(600 600) scale(1 -1) translate(-170 -317)" d="M271 -142Q236 -142 220.5 -123.5Q205 -105 205 -65Q205 -31 216 53Q230 157 230 202Q230 255 213.5 284.0Q197 313 158 328V332Q195 346 212.5 378.5Q230 411 230 464Q230 508 216 598Q205 670 205 699Q205 738 222.0 758.5Q239 779 271 779Q283 779 307 774L318 815Q276 828 230 828Q163 828 127.5 795.0Q92 762 92 701Q92 674 104 596Q118 506 118 463Q118 404 96.0 378.0Q74 352 22 352V311Q75 311 96.5 285.0Q118 259 118 194Q118 145 104 49Q92 -37 92 -70Q92 -136 123.0 -165.0Q154 -194 223 -194Q271 -194 318 -180L307 -136Q290 -142 271 -142Z"/>
+</svg>

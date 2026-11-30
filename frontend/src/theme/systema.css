@@ -201,14 +201,29 @@ mark { background: none; color: var(--accent); text-decoration: underline; text-
 .site-head-start { display: flex; align-items: baseline; gap: 20px; flex-shrink: 0; }
 .site-head-slot { flex: 1; min-width: 0; }
 .site-head .theme-toggle { margin-left: auto; flex-shrink: 0; }
-.site-head .linneo-logo {
-  font: 400 30px/1 var(--display); letter-spacing: 0; color: var(--ink);
-  text-decoration: none; transition: color var(--t-fast) var(--ease-out);
+/* Logo (components/logoMark.js): la línea base de las letras queda al 80 % del alto del
+   SVG. En flex la línea base de un SVG es su borde de abajo: se baja un 20 % para que la de
+   las letras caiga en la de "Volver" y del buscador. */
+.linneo-logo {
+  --logo-h: 52px;
+  --logo-a: #983803; --logo-b: #026B58; --logo-c: #4E4DA6; --logo-v: #3B6901;   /* Animalia, Chromista, Bacteria, Plantae: tinta de día */
+  display: inline-block; line-height: 0; text-decoration: none;
+  position: relative; top: calc(var(--logo-h) * 0.2);
 }
-.site-head .linneo-logo:hover { color: var(--accent); opacity: 1; }
+body.dark .linneo-logo { --logo-a: #FB9167; --logo-b: #19CDAC; --logo-c: #A2A8FE; --logo-v: #8DC463; }
+.linneo-logo svg { height: var(--logo-h); width: auto; display: block; overflow: visible; }
+.linneo-logo .lg-ink { fill: var(--ink); transition: fill var(--t-fast) var(--ease-out); }
+.linneo-logo:hover .lg-ink { fill: var(--accent); }
+.linneo-logo .lg-paper { fill: var(--paper); }
+.linneo-logo .lg-wing-a { fill: var(--logo-a); }
+.linneo-logo .lg-wing-b { fill: var(--logo-b); }
+.linneo-logo .lg-wing-c { fill: var(--logo-c); }
+.linneo-logo .lg-k2 { fill: var(--logo-v); }
+.linneo-logo .lg-vine { fill: none; stroke: var(--logo-v); stroke-width: 12; stroke-linecap: round; }
+.linneo-logo .lg-vein-paper { fill: none; stroke: var(--paper); stroke-width: 14; }
 @media (max-width: 640px) {
   .site-head { margin-bottom: 24px; }
-  .site-head .linneo-logo { font-size: 26px; }
+  .linneo-logo { --logo-h: 40px; }
   .site-head-slot { order: 3; flex-basis: 100%; }
 }
 
@@ -259,3 +274,14 @@ body.dark .player-track img { mix-blend-mode: screen; filter: grayscale(1) inver
 .player-time { font-family: var(--code); font-size: 12px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .player-vol input { width: 72px; accent-color: var(--accent); }
 .player-credit { margin: 0; font-size: var(--fs-meta); line-height: 1.45; color: var(--ink2); }
+
+/* ── Colofón: pie de todas las vistas, con los créditos (RF-10) ── */
+.colophon {
+  max-width: 1080px; margin: 0 auto; padding: 18px 0 40px;   /* mismo ancho que el texto del folio */
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px;
+  font-size: var(--fs-meta); color: var(--ink2); border-top: 1px solid var(--rule);
+}
+.colophon a { display: inline-block; padding-block: 3px; }   /* zona táctil ≥ 24 px */
+@media (max-width: 1160px) { .colophon { margin: 0 40px; } }
+@media (max-width: 640px) { .colophon { margin: 0 16px; padding-bottom: 32px; } }
+@media print { .colophon { display: none; } }

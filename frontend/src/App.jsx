@@ -18,6 +18,7 @@ const MapCountry = lazy(() => import('./pages/MapCountry'))
 const TaxonGallery = lazy(() => import('./pages/TaxonGallery'))
 const SoundTree = lazy(() => import('./pages/SoundTree'))
 const TaxonInfographic = lazy(() => import('./pages/TaxonInfographic'))
+const Credits = lazy(() => import('./pages/Credits'))
 
 function SpeciesPage() {
   const { key } = useParams()
@@ -64,8 +65,13 @@ export default function App() {
             <Route path="/search" element={page(<SearchResults />)} />
             <Route path="/map/country/:code" element={page(<MapCountry />)} />
             <Route path="/map/*" element={page(<MapExplorer />)} />
+            <Route path="/creditos" element={page(<Credits />)} />
             <Route path="*" element={page(<NotFound />)} />
           </Routes>
+          <footer className="colophon">
+            <span>LinNeo · datos de GBIF, Wikipedia, Wikimedia Commons, xeno-canto, Kew y otras fuentes abiertas</span>
+            <span><Link to="/creditos">Créditos y licencias</Link> · <a href="https://github.com/RemiH06/LinNeo">Código</a></span>
+          </footer>
         </BrowserRouter>
       </KingdomProvider>
     </ThemeProvider>
