@@ -78,6 +78,8 @@ export default function Shui() {
 
 
   const [examples, setExamples] = useState([])
+  const [today, setToday] = useState(null)   // especie del día; si falla, la sección no sale
+  useEffect(() => { api.today().then(setToday).catch(() => {}) }, [])
   const [exLoading, setExLoading] = useState(true)
   const [exError, setExError] = useState(false)
 
@@ -293,6 +295,29 @@ export default function Shui() {
           </p>
         </section>
       </div>
+
+      {today && (
+        <section className="home-today" aria-labelledby="hoy">
+          <h2 id="hoy" className="folio-h2">
+            Especie del día <span className="today-date">
+              {new Date(`${today.date}T12:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}
+            </span>
+          </h2>
+          <Link to={`/species/${today.key}`} className="today-link" data-kingdom={today.kingdom}>
+            <Plate src={today.image} />
+            <span className="today-text">
+              <span className="taxon-name binomial">{today.name}</span>
+              {today.common_names?.[0] && <span className="example-common">{today.common_names[0]}</span>}
+              <span className="today-meta">
+                {today.kingdom}
+                {today.flags?.images > 1 && ` · ${today.flags.images} láminas`}
+                {today.flags?.sounds > 0 && ' · con sonido'}
+              </span>
+              <span className="today-cta">Abrir la ficha</span>
+            </span>
+          </Link>
+        </section>
+      )}
 
       <section className="home-examples" aria-labelledby="azar">
         <div className="examples-head">

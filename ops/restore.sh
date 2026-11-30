@@ -29,3 +29,8 @@ if [ -f "$dump.conteos" ] && [ "$conteos" != "$(cat "$dump.conteos")" ]; then
   echo "no coincide con el volcado: $(cat "$dump.conteos")" >&2
   exit 1
 fi
+
+# Calienta el page cache con lo que leen las láminas de país (5.9 M FOUND_IN y sus
+# especies, ~14 s): sin esto, la primera de México tardó 15.7 s, al borde del timeout.
+cypher "MATCH (s:Species)-[f:FOUND_IN]->(:Country) RETURN count(s.kingdom) + sum(f.records)" >/dev/null
+echo "page cache caliente"

@@ -58,7 +58,7 @@ SPECIES = {
            "synonyms": ["Felis onca"],
            "images": 2, "sounds": 1, "texts": ["summary", "reference"],
            "countries": {"MX": 6616, "BR": 97445}},
-    LEO: {"commonNames": ["lion"], "commonNamesLanguages": ["en"], "iucn": "VU",
+    LEO: {"commonNames": ["lion", "león"], "commonNamesLanguages": ["en", "es"], "iucn": "VU",
           "images": 1, "sounds": 0, "texts": ["summary"], "countries": {"KE": 120}},
     MINOR: {"commonNames": [], "commonNamesLanguages": [], "iucn": None,
             "images": 0, "sounds": 0, "texts": ["reference"], "countries": {}},
@@ -104,8 +104,10 @@ def aggregates(key):
 
 def load_fixture(driver):
     driver.execute_query("MATCH (n) DETACH DELETE n")
-    for statement in SCHEMA.split(";"):
-        if statement.strip() and not statement.strip().startswith("//"):
+    # Sin las líneas de comentario: uno pegado arriba de un CREATE escondía el CREATE entero.
+    code = "\n".join(line for line in SCHEMA.splitlines() if not line.lstrip().startswith("//"))
+    for statement in code.split(";"):
+        if statement.strip():
             driver.execute_query(statement)
     for key, parent, rank, name, kingdom in TREE:
         props = {"taxonID": key, "name": name, "nameLower": name.lower(), "rank": rank,
@@ -198,7 +200,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual([x["key"] for x in rel["siblings"]], [LEO])
         leo = rel["siblings"][0]  # mismos campos que un hijo de lámina
         self.assertEqual((leo["flags"]["images"], leo["common_names"], leo["conservation"]),
-                         (1, ["lion"], "VU"))
+                         (1, ["león", "lion"], "VU"))
         self.assertEqual((rel["siblings_total"], rel["parent_siblings_total"], rel["parent_siblings"]),
                          (1, 0, []))
         self.assertEqual(rel["parent"]["flags"]["species"], 2)
@@ -304,6 +306,21 @@ class ApiTest(unittest.TestCase):
         self.assertIn(MINOR, [x["key"] for x in r["results"]])
         r = self.get("/search?q=jaguar&offset=1&limit=1")
         self.assertEqual([x["key"] for x in r["results"]], [MINOR])
+
+    def test_search_ignores_accents_and_stop_words(self):
+        for q in ("leon", "león", "LEÓN"):
+            top = self.get(f"/search?q={q}")["results"][0]
+            self.assertEqual((top["key"], top["exact"]), (LEO, True), q)
+        # El analizador sin acentos quita stop words del inglés; la consulta también.
+        self.assertEqual(self.get("/search?q=pedunculate the oak")["results"][0]["key"], ROBUR)
+
+    def test_species_of_the_day_is_stable(self):
+        a, b = self.get("/today"), self.get("/today")
+        self.assertEqual(a["key"], b["key"])
+        self.assertIn(a["key"], [ONCA, LEO])  # las únicas con imagen; prefiere con texto
+        self.assertGreater(a["flags"]["images"], 0)
+        self.assertRegex(a["date"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(self.client.get("/today").headers["cache-control"], "no-store")
 
     def test_search_escapes_lucene(self):
         self.get('/search?q=panth*"era')

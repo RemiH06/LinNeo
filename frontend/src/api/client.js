@@ -35,6 +35,7 @@ export const api = {
     return get(`/random/pool?${qs.toString()}`)
   },
   randomDescendants: (key, n = 9) => get(`/random/${key}?n=${n}`),
+  today: () => get('/today'),
   mapCountry: (code, { offset = 0, kingdom } = {}) => {
     const qs = new URLSearchParams({ offset })
     if (kingdom) qs.set('kingdom', kingdom)

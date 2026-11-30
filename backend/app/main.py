@@ -14,6 +14,7 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, List, Literal
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request
@@ -23,7 +24,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from . import db, queries
 
-API_VERSION = "2.9.0"
+API_VERSION = "2.10.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]
@@ -74,7 +75,8 @@ app = FastAPI(
 
 
 def _is_random(path):
-    return path.startswith("/random") or path.endswith("/infographic")
+    # /today cambia a medianoche sin que cambie la versión de datos: tampoco va al ETag.
+    return path.startswith("/random") or path.endswith("/infographic") or path == "/today"
 
 
 @app.middleware("http")
@@ -296,6 +298,16 @@ def random_pool(
 ):
     """n especies con imagen, cada una de un reino elegido al azar entre `kingdoms`."""
     return queries.random_from_kingdoms(kingdoms, n)
+
+
+# México no tiene horario de verano desde 2022: la especie cambia a medianoche de UTC−6.
+MEXICO = timezone(timedelta(hours=-6))
+
+
+@app.get("/today")
+def species_of_the_day():
+    """La especie del día (igual para todos; cambia a medianoche, hora del centro de México)."""
+    return _found(queries.species_of_the_day(datetime.now(MEXICO).date()), "Especie del día")
 
 
 @app.get("/random/{key}")

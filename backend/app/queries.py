@@ -9,6 +9,7 @@ countries, iucnCodes/iucnCounts) vienen precalculados del pipeline
 
 import random
 import re
+import unicodedata
 from functools import lru_cache
 
 from .db import run_query
@@ -83,9 +84,26 @@ LUCENE_SPECIAL = re.compile(r'([+\-&|!(){}\[\]^"~*?:\\/])')
 MAX_WORDS = 6
 
 
+# Stop words del analizador standard-folding de taxon_search (las de Lucene en inglés): no
+# se indexan, así que su prefijo o difuso obligatorio haría fallar "bird of paradise".
+STOP_WORDS = {"a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into",
+              "is", "it", "no", "not", "of", "on", "or", "such", "that", "the", "their", "then",
+              "there", "these", "they", "this", "to", "was", "will", "with"}
+
+
+def fold(text):
+    """Minúsculas y sin acentos ("León" → "leon"), como indexa standard-folding."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.lower())
+                   if not unicodedata.combining(c))
+
+
 def lucene_query(term):
-    """Cada palabra exacta, por prefijo o con una letra de diferencia; todas obligatorias."""
-    words = [LUCENE_SPECIAL.sub(r"\\\1", w) for w in term.lower().split() if len(w) > 1][:MAX_WORDS]
+    """Cada palabra exacta, por prefijo o con una letra de diferencia; todas obligatorias.
+
+    Sin acentos: el prefijo y el difuso no pasan por el analizador del índice.
+    """
+    words = [LUCENE_SPECIAL.sub(r"\\\1", w) for w in fold(term).split()
+             if len(w) > 1 and w not in STOP_WORDS][:MAX_WORDS]
     return " AND ".join(f"({w}^3 OR {w}* OR {w}~1)" for w in words)
 
 
@@ -103,18 +121,19 @@ def search(term, offset=0, limit=25):
     rows = _run("""
         CALL db.index.fulltext.queryNodes('taxon_search', $q, {limit: $window})
         YIELD node AS t, score
-        WITH t, score,
-             t.nameLower = $exact
-             OR any(x IN coalesce(t.commonNames, []) + coalesce(t.synonyms, [])
-                    WHERE toLower(x) = $exact) AS exact
         RETURN t.taxonID AS key, t.name AS name, t.scientific_name AS scientific_name,
                t.rank AS rank, t.kingdom AS kingdom, t.commonNames AS common_names,
-               t.commonNamesLanguages AS langs,
-               // qué sinónimo explica la coincidencia, para decirlo en la interfaz
-               head([x IN coalesce(t.synonyms, []) WHERE toLower(x) CONTAINS $exact]) AS synonym_match,
-               exact, size(coalesce(t.commonNames, [])) AS richness, score
-        ORDER BY exact DESC, richness DESC, score DESC
-    """, q=query, window=SEARCH_WINDOW, exact=" ".join(term.lower().split()))
+               t.commonNamesLanguages AS langs, coalesce(t.synonyms, []) AS synonyms, score
+    """, q=query, window=SEARCH_WINDOW)
+    # Exacto y sinónimo se comparan sin acentos en Python (Cypher no tiene unaccent).
+    exact = fold(" ".join(term.split()))
+    for r in rows:
+        names = [r["name"], *(r["common_names"] or []), *r["synonyms"]]
+        r["exact"] = any(fold(x) == exact for x in names)
+        # qué sinónimo explica la coincidencia, para decirlo en la interfaz
+        r["synonym_match"] = next((x for x in r.pop("synonyms") if exact in fold(x)), None)
+        r["richness"] = len(r["common_names"] or [])
+    rows.sort(key=lambda r: (not r["exact"], -r["richness"], -r["score"]))
     page = rows[offset:offset + limit]
     # El padre distingue homónimos; solo para la página, no para la ventana completa.
     parents = {r["key"]: r["parent"] for r in _run("""
@@ -460,16 +479,16 @@ def taxon_infographic(key):
 WEIGHTS = ("withContent", "withText", "withImage", "withSound")
 
 
-def _pick(weighted, k):
+def _pick(weighted, k, rng=random):
     """k elementos distintos de [(item, peso)], cada uno con probabilidad proporcional a su peso."""
     pool, picked = list(weighted), []
     while pool and len(picked) < k:
-        i = random.choices(range(len(pool)), weights=[w for _, w in pool])[0]
+        i = rng.choices(range(len(pool)), weights=[w for _, w in pool])[0]
         picked.append(pool.pop(i)[0])
     return picked
 
 
-def sample_species(roots, weight, distinct_branches=False):
+def sample_species(roots, weight, distinct_branches=False, rng=random):
     """Una especie al azar bajo cada raíz, uniforme entre las que tienen `weight` > 0.
 
     Baja por el árbol eligiendo cada hijo con probabilidad proporcional a su
@@ -478,6 +497,7 @@ def sample_species(roots, weight, distinct_branches=False):
     de ida a Neo4j por nivel, no por especie.
     distinct_branches: si todas las raíces son la misma, el primer paso elige
     hijos distintos (filos distintos bajo un reino, por ejemplo).
+    rng: un random.Random sembrado repite la misma bajada (especie del día).
     """
     assert weight in WEIGHTS
     current = list(roots)
@@ -498,7 +518,7 @@ def sample_species(roots, weight, distinct_branches=False):
         spread = {}
         if first and distinct_branches and len(set(current)) == 1 and current[0] in info:
             kids = info[current[0]]["kids"]
-            spread = {"picks": _pick(kids, len(current))}
+            spread = {"picks": _pick(kids, len(current), rng)}
         for i, k in enumerate(current):
             if k is None or done[i]:
                 continue
@@ -510,7 +530,7 @@ def sample_species(roots, weight, distinct_branches=False):
             elif spread.get("picks"):
                 current[i] = spread["picks"].pop(0)
             else:
-                current[i] = (_pick(r["kids"], 1) or [None])[0]
+                current[i] = (_pick(r["kids"], 1, rng) or [None])[0]
         first = False
     return list(dict.fromkeys(k for k, d in zip(current, done) if d))
 
@@ -550,6 +570,32 @@ def random_from_kingdoms(kingdoms, n=8):
     cards = species_cards(sample_species(roots, "withImage"))
     random.shuffle(cards)
     return cards
+
+
+@cached
+def species_of_the_day(day):
+    """La misma especie para todos durante `day` (fecha): la bajada ponderada por imagen con
+    un generador sembrado con la fecha.
+
+    Busca una con foto de Wikimedia Commons (las de GBIF suelen ser figuras de artículos,
+    pesadas y sin miniatura) y con texto; tras 12 tiros, la primera que salió.
+    """
+    rng = random.Random(f"linneo:{day.isoformat()}")
+    first = None
+    for _ in range(12):
+        card = species_cards(sample_species([-1], "withImage", rng=rng))
+        if not card:
+            continue
+        card = card[0]
+        photo = _run("""
+            MATCH (:Taxon:Species {taxonID: $key})-[:HAS_MEDIA]->(m:Media)
+            WHERE m.media_type = 'image' AND m.url CONTAINS 'wikimedia.org'
+            RETURN m.url AS url LIMIT 1
+        """, key=card["key"])
+        if photo and card["flags"]["descriptions"] > 0:
+            return {"date": day.isoformat(), **card, "image": photo[0]["url"]}
+        first = first or card
+    return {"date": day.isoformat(), **first} if first else None
 
 
 # ── Grafo de exploración ──

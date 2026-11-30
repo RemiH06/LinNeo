@@ -58,6 +58,17 @@
 .home-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; font-size: var(--fs-small); line-height: 1.9; }
 
 /* ── Especies al azar: láminas sueltas ── */
+/* Especie del día: lámina grande y su nombre al lado (en celular, apiladas). */
+.home-today { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--rule); }
+.today-date { font: italic 400 var(--fs-meta)/1 var(--serif); color: var(--ink2); margin-left: .4em; }
+.today-link { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px 28px; align-items: center; color: var(--ink); text-decoration: none; margin-top: 8px; }
+.today-text { display: flex; flex-direction: column; gap: 6px; }
+.today-text .taxon-name { font-size: var(--fs-h3); line-height: 1.2; overflow-wrap: anywhere; }
+.today-meta { font-size: var(--fs-meta); color: var(--ink2); }
+.today-cta { margin-top: 6px; color: var(--accent); }
+.today-link:hover .plate { border-color: var(--k-ink); }
+.today-link:hover .today-cta, .today-link:hover .taxon-name { text-decoration: underline; }
+@media (max-width: 640px) { .today-link { grid-template-columns: 1fr; } }
 .home-examples { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--rule); }
 .examples-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 20px; }
 .examples-head .folio-h2 { margin-bottom: 8px; }
