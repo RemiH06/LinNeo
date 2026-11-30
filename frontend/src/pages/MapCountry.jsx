@@ -14,6 +14,7 @@ import Brace from '../components/Brace'
 import TaxonCard from '../components/TaxonCard'
 import LoadingSpinner from '../components/LoadingSpinner'
 import '../theme/taxon.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Lámina de un país: sus especies agrupadas por reino bajo la llave, filtro por
 // reino en el servidor (la página trae 500 en orden alfabético) y al margen el
@@ -39,6 +40,7 @@ export default function MapCountry() {
   const { only, letter, setOnly, setLetter } = filters
   const timer = useElapsedTimer()
   useSetKingdom(kingdom)
+  usePageTitle(isoToName(iso) || iso)
 
   useEffect(() => { setKingdom(null) }, [iso])
   useEffect(() => {

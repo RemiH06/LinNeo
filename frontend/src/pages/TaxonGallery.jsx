@@ -8,6 +8,7 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import SiteHeader from '../components/SiteHeader'
 import { packTetris } from '../theme/tetrisPacker'
 import '../theme/gallery.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 /*
   Galería: mosaico de láminas de las especies con imagen bajo un taxón (a
@@ -97,6 +98,7 @@ export default function TaxonGallery() {
   const wrapRef = useRef(null)
   const { cols, cell } = useCells(wrapRef)
   useSetKingdom(data?.kingdom)
+  usePageTitle(data?.name && `Galería de ${data.name}`)
 
   const norm = (list) => list.map((c) => ({ ...c, imageList: c.images?.length ? c.images.slice(0, 5) : (c.image ? [c.image] : []) }))
     .map((c) => ({ ...c, imageCount: c.imageList.length }))

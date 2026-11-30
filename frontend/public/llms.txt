@@ -1,0 +1,12 @@
+# LinNeo
+
+> The tree of life from the GBIF Backbone Taxonomy as a navigable graph: 2.6 million species with
+> lineage, common names, Wikipedia summaries, images, recordings, IUCN status and the countries where
+> each species has GBIF records. Site in Spanish; data from open sources with their own licenses.
+
+- [Documentation](https://linneo.remlam.dev/docs/): pipeline, graph model, API routes.
+- [Credits and licenses](https://linneo.remlam.dev/creditos): every source with its license, citation and DOI.
+- [Source code](https://github.com/RemiH06/LinNeo) (AGPL-3.0).
+
+Pages: `/species/{taxonID}`, `/taxon/{rank}/{taxonID}`, `/map/country/{ISO-2}`. The JSON API lives at
+`/api` (for example `/api/species/5219426`) and is rate limited per client; please do not crawl it.

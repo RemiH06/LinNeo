@@ -693,3 +693,25 @@ def stats():
 def data_version():
     """Fecha de creación del store: cambia con cada `neo4j-admin import`."""
     return str(run_query("CALL db.info() YIELD creationDate RETURN creationDate")[0]["creationDate"])
+
+
+# ── Mapa del sitio ──
+
+SITE = "https://linneo.remlam.dev"
+
+
+@cached
+def sitemap_xml():
+    """Hasta familia (~31 mil láminas; el tope de un sitemap es 50 mil): las especies y los
+    géneros se alcanzan desde sus láminas."""
+    rows = _run("""
+        MATCH (t:Kingdom|Phylum|Class|Order|Family) WHERE t.taxonID >= 0
+        RETURN t.rank AS rank, t.taxonID AS key ORDER BY key
+    """)
+    countries = _run("MATCH (c:Country) RETURN c.key AS key ORDER BY key")
+    paths = ["/", "/map", "/creditos", "/docs/"]
+    paths += [f"/taxon/{r['rank']}/{r['key']}" for r in rows]
+    paths += [f"/map/country/{c['key']}" for c in countries]
+    body = "".join(f"<url><loc>{SITE}{p}</loc></url>" for p in paths)
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>')

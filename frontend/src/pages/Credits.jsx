@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import SiteHeader from '../components/SiteHeader'
 import '../theme/credits.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Créditos y licencias (RF-10): de dónde sale cada dato, con qué licencia y cómo citarlo.
 // Al cambiar una fuente o rehacer la descarga de GBIF, actualizar aquí (DOI y fechas).
@@ -96,6 +97,7 @@ const SOFTWARE = [
 ]
 
 export default function Credits() {
+  usePageTitle('Créditos y licencias')
   return (
     <div className="folio credits">
       <SiteHeader />
@@ -132,6 +134,21 @@ export default function Credits() {
         <dl className="credit-pairs">
           {DESIGN.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
+      </section>
+
+      <section aria-labelledby="privacidad">
+        <h2 id="privacidad" className="folio-h2">Privacidad</h2>
+        <div className="credit-prose">
+          <p>LinNeo no tiene cuentas, formularios, anuncios ni cookies. Tu navegador guarda tres
+            preferencias que no salen de él: el modo día o noche, el grafo en 2D o 3D y los filtros
+            de la pestaña abierta.</p>
+          <p>El servidor no lleva registro de visitas. Para el límite de consultas recuerda tu dirección
+            IP solo en memoria y la olvida uno o dos minutos después de tu última consulta.</p>
+          <p>El sitio pasa por Cloudflare, que procesa cada petición según su propia política. Las imágenes
+            se cargan directo de Wikimedia Commons y de las otras fuentes, que ven tu dirección IP como en
+            cualquier sitio que las muestre; las grabaciones de xeno-canto pasan por LinNeo.</p>
+          <p>Los datos se pueden reutilizar bajo la licencia de cada fuente, listada arriba.</p>
+        </div>
       </section>
 
       <section aria-labelledby="software">

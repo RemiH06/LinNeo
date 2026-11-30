@@ -340,6 +340,14 @@ class ApiTest(unittest.TestCase):
         self.assertNotIn("<script>", self.client.get('/share?path=/x"><script>').text)
         self.assertEqual(self.client.get("/share?path=sin-barra").status_code, 422)
 
+    def test_sitemap(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("application/xml", r.headers["content-type"])
+        self.assertIn("<loc>https://linneo.remlam.dev/taxon/family/9703</loc>", r.text)
+        self.assertIn("<loc>https://linneo.remlam.dev/map/country/MX</loc>", r.text)
+        self.assertNotIn("/taxon/genus/", r.text)   # géneros y especies, por sus láminas
+
     def test_search_escapes_lucene(self):
         self.get('/search?q=panth*"era')
         # Palabras de una letra se descartan (veinte tronaban Lucene) y sobran las de más de 6.

@@ -10,6 +10,7 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import SiteHeader from '../components/SiteHeader'
 import MiniWorldMap from '../components/MiniWorldMap'
 import '../theme/infographic.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 /*
   Infografía de un taxón como lámina suelta (y póster imprimible): cifras del
@@ -51,6 +52,7 @@ export default function TaxonInfographic() {
   const [error, setError] = useState(null)
   const timer = useElapsedTimer()
   useSetKingdom(data?.kingdom)
+  usePageTitle(data?.name && `Infografía de ${data.name}`)
 
   useEffect(() => {
     let alive = true

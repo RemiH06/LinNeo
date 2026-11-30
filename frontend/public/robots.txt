@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /xc/
+Disallow: /search
+
+Sitemap: https://linneo.remlam.dev/sitemap.xml

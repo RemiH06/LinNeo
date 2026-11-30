@@ -12,6 +12,7 @@ import { usePageKeys } from '../hooks/useKeyboardShortcuts'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import LoadingSpinner from '../components/LoadingSpinner'
 import '../theme/home.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Inicio: buscador, grafo de Biota → dominios → reinos (o del taxón en foco),
 // filtro por reino y especies al azar.
@@ -84,6 +85,7 @@ export default function Shui() {
   const [exError, setExError] = useState(false)
 
   useSetKingdom(focusKingdom)
+  usePageTitle(focusNode?.name)
   const initialTimer = useElapsedTimer()
   const [initialLoading, setInitialLoading] = useState(true)
   const focusTimer = useElapsedTimer()

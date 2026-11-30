@@ -6,6 +6,7 @@ import { ISO_CONTINENT, CONTINENT_ES, isoToName, loadWorld } from '../geo/countr
 import SiteHeader from '../components/SiteHeader'
 import WorldMap from '../components/WorldMap'
 import '../theme/maps.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Navegación geográfica en una sola ruta (/map y /map/<continente>): el mapa
 // sigue montado y se acerca al continente; un país lleva a /map/country/<ISO>.
@@ -22,6 +23,7 @@ export default function MapExplorer() {
   const [hover, setHover] = useState(null)
   const [world, setWorld] = useState(null)
   useSetKingdom(null)
+  usePageTitle(continent ? `Mapa de ${CONTINENT_ES[continent]}` : 'Mapa')
   useEscape(() => navigate('/map'), !!continent)
   useEffect(() => { loadWorld().then(setWorld).catch(() => {}) }, [])
   useEffect(() => setHover(null), [continent])

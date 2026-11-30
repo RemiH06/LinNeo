@@ -11,3 +11,5 @@
 .credit-pairs dt { color: var(--ink); }
 .credit-pairs dd { margin: 0; color: var(--ink2); }
 @media (max-width: 640px) { .credit-pairs div, .credit-pairs.compact div { grid-template-columns: 1fr; } }
+.credit-prose { max-width: 46rem; display: grid; gap: 8px; }
+.credit-prose p { margin: 0; }

@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 import SiteHeader from './components/SiteHeader'
 import LoadingSpinner from './components/LoadingSpinner'
 import Shortcuts from './components/Shortcuts'
+import { usePageTitle } from './hooks/usePageTitle'
 
 // Cada vista es su propio fragmento: entrar directo a una ficha no baja el grafo
 // del inicio (d3-force) ni el mapa del mundo.
@@ -31,6 +32,7 @@ function TaxonPage() {
 }
 
 function NotFound() {
+  usePageTitle('Página no encontrada')
   return (
     <div className="folio">
       <SiteHeader />
@@ -70,7 +72,7 @@ export default function App() {
           </Routes>
           <footer className="colophon">
             <span>LinNeo · datos de GBIF, Wikipedia, Wikimedia Commons, xeno-canto, Kew y otras fuentes abiertas</span>
-            <span><Link to="/creditos">Créditos y licencias</Link> · <a href="https://github.com/RemiH06/LinNeo">Código</a></span>
+            <span><Link to="/creditos">Créditos, licencias y privacidad</Link> · <a href="/docs/">Documentación</a> · <a href="https://github.com/RemiH06/LinNeo">Código</a> · © 2026 RemLam</span>
           </footer>
         </BrowserRouter>
       </KingdomProvider>

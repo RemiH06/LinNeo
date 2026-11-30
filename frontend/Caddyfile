@@ -45,6 +45,11 @@
 		file_server
 	}
 
+	# Mapa del sitio, armado por la API desde el grafo.
+	handle /sitemap.xml {
+		reverse_proxy api:8035
+	}
+
 	# Documentación técnica (docs/ del repo, la misma de GitHub Pages).
 	redir /docs /docs/ 308
 	handle /docs/* {

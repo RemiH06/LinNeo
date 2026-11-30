@@ -6,6 +6,7 @@ import SiteHeader from '../components/SiteHeader'
 import SearchBox, { CLADE_MIN, hrefOf, highlight, matchNote } from '../components/SearchBox'
 import Brace from '../components/Brace'
 import '../theme/taxon.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Resultados de búsqueda en dos partes: coincidencias del índice de texto
 // completo (nombre, sinónimo, nombre común) y nombres científicos que contienen
@@ -35,6 +36,7 @@ export default function SearchResults() {
   const q = (params.get('q') || '').trim()
   const navigate = useNavigate()
   useSetKingdom(null)
+  usePageTitle(q && `Búsqueda «${q}»`)
 
   // Coincidencias del índice de texto completo, paginadas.
   const [hits, setHits] = useState([])

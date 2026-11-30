@@ -9,6 +9,7 @@ import SiteHeader from '../components/SiteHeader'
 import Brace from '../components/Brace'
 import SoundDock from '../components/SoundDock'
 import '../theme/sounds.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 /*
   Sonidos de un taxón como clave dicotómica: cada grupo abre una llave con
@@ -43,6 +44,7 @@ export default function SoundTree() {
   const [tabs, setTabs] = useState([])
   const timer = useElapsedTimer()
   useSetKingdom(data?.kingdom)
+  usePageTitle(data?.name && `Sonidos de ${data.name}`)
   useEscape(() => setTabs((p) => p.slice(0, -1)), tabs.length > 0)  // la última grabación abierta
 
   useEffect(() => {

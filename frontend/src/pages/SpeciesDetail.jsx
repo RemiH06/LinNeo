@@ -14,6 +14,7 @@ import TaxonCard, { RANK_ES } from '../components/TaxonCard'
 import { useSetKingdom } from '../theme/KingdomContext'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import '../theme/species.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Ficha de especie como página del folio: binomio con autoría, lámina, textos por
 // tipo con su fuente, y al margen datos, distribución, sonidos, sinónimos y parentesco.
@@ -153,6 +154,7 @@ export default function SpeciesDetail({ speciesKey }) {
   const [loading, setLoading] = useState(true)
   const [lightbox, setLightbox] = useState(null)   // índice abierto o null
   useSetKingdom(data?.kingdom)
+  usePageTitle(data?.name)
   const timer = useElapsedTimer()
 
   useEffect(() => {

@@ -12,6 +12,7 @@ import { useOpenNth } from '../hooks/useKeyboardShortcuts'
 import { CONTENT, useFilters } from '../hooks/useFilters'
 import { useElapsedTimer, formatElapsed } from '../hooks/useElapsedTimer'
 import '../theme/taxon.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Lámina de un taxón superior: cabeza con linaje, hijos agrupados por rango bajo
 // una llave, y al margen el contenido del subárbol y su distribución.
@@ -50,6 +51,7 @@ export default function TaxonNode({ nodeKey }) {
   const timer = useElapsedTimer()
   const navigate = useNavigate()
   useSetKingdom(data?.kingdom)
+  usePageTitle(data?.name)
 
   const filters = useFilters(['con', 'pais', 'continente'])
   const { only, letter, setOnly, setLetter, setCountry, setContinent } = filters

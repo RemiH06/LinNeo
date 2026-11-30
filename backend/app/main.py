@@ -300,6 +300,12 @@ def random_pool(
     return queries.random_from_kingdoms(kingdoms, n)
 
 
+@app.get("/sitemap.xml")
+def sitemap():
+    """Mapa del sitio: inicio, mapa, créditos, docs, taxones de reino a familia y países."""
+    return Response(queries.sitemap_xml(), media_type="application/xml")
+
+
 @app.get("/share", response_class=HTMLResponse)
 def share_card(path: str = Query("/", max_length=300, pattern=r"^/[^\s]*$")):
     """HTML con Open Graph para los bots de vista previa (Caddy los manda aquí por User-Agent)."""
