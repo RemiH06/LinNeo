@@ -45,6 +45,18 @@
 		file_server
 	}
 
+	# Vista previa al compartir (RF-10): los bots que arman tarjetas no corren JavaScript, así
+	# que en las rutas de página reciben un HTML con Open Graph de la API (backend/app/share.py).
+	# Las personas y los buscadores siguen recibiendo la SPA.
+	@preview {
+		path / /species/* /taxon/* /map /map/* /creditos
+		header_regexp User-Agent (?i)(facebookexternalhit|facebookcatalog|meta-externalagent|WhatsApp|TelegramBot|Twitterbot|Slackbot|Discordbot|LinkedInBot|Mastodon|Bluesky|Pinterest|redditbot|SkypeUriPreview|Iframely|Embedly|vkShare)
+	}
+	handle @preview {
+		rewrite * /share?path={path}
+		reverse_proxy api:8035
+	}
+
 	handle {
 		root * /srv
 		route {

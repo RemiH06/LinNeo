@@ -322,6 +322,24 @@ class ApiTest(unittest.TestCase):
         self.assertRegex(a["date"], r"^\d{4}-\d{2}-\d{2}$")
         self.assertEqual(self.client.get("/today").headers["cache-control"], "no-store")
 
+    def test_share_cards(self):
+        r = self.client.get(f"/share?path=/species/{ONCA}")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/html", r.headers["content-type"])
+        self.assertIn('og:title" content="Panthera onca (yaguar) · LinNeo"', r.text)
+        self.assertIn(f'og:url" content="https://linneo.remlam.dev/species/{ONCA}"', r.text)
+        r = self.client.get("/share?path=/map/country/mx").text
+        self.assertIn("México · LinNeo", r)
+        r = self.client.get("/share?path=/taxon/family/9703/gallery").text
+        self.assertIn("Galería de Felidae · Familia", r)
+        # Ruta desconocida o llave inexistente: la tarjeta del inicio, sin 404.
+        for p in ("/no-existe", "/species/123456789"):
+            r = self.client.get(f"/share?path={p}").text
+            self.assertIn('og:url" content="https://linneo.remlam.dev/"', r)
+        # Lo que viene de la ruta nunca sale sin escapar.
+        self.assertNotIn("<script>", self.client.get('/share?path=/x"><script>').text)
+        self.assertEqual(self.client.get("/share?path=sin-barra").status_code, 422)
+
     def test_search_escapes_lucene(self):
         self.get('/search?q=panth*"era')
         # Palabras de una letra se descartan (veinte tronaban Lucene) y sobran las de más de 6.

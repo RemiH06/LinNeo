@@ -19,10 +19,10 @@ from typing import Annotated, List, Literal
 
 from fastapi import FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from neo4j.exceptions import DriverError, Neo4jError
 
-from . import db, queries
+from . import db, queries, share
 
 API_VERSION = "2.10.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
@@ -298,6 +298,12 @@ def random_pool(
 ):
     """n especies con imagen, cada una de un reino elegido al azar entre `kingdoms`."""
     return queries.random_from_kingdoms(kingdoms, n)
+
+
+@app.get("/share", response_class=HTMLResponse)
+def share_card(path: str = Query("/", max_length=300, pattern=r"^/[^\s]*$")):
+    """HTML con Open Graph para los bots de vista previa (Caddy los manda aquí por User-Agent)."""
+    return HTMLResponse(share.render(path))
 
 
 # México no tiene horario de verano desde 2022: la especie cambia a medianoche de UTC−6.
