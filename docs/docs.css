@@ -1,0 +1,54 @@
+/* LinNeo docs: the site's paper and ink (Systema Naturae theme), no inline styles so the
+   page passes the site's CSP when served at /docs. Fonts come from the site's /fonts; on
+   GitHub Pages they fall back to Georgia. */
+@font-face { font-family: 'Libre Caslon Display'; font-weight: 400; font-display: swap;
+  src: url(/fonts/libre-caslon-display-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Libre Caslon Text'; font-weight: 400; font-display: swap;
+  src: url(/fonts/libre-caslon-text-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Libre Caslon Text'; font-style: italic; font-weight: 400; font-display: swap;
+  src: url(/fonts/libre-caslon-text-latin-400-italic.woff2) format('woff2'); }
+
+:root {
+  --paper: #EDEAE3; --paper2: #E3DED4; --ink: #1E1B18; --ink2: #4E4840; --accent: #1F3F6B; --rule: #C9C2B6;
+  --display: 'Libre Caslon Display', 'Libre Caslon Text', Georgia, serif;
+  --serif: 'Libre Caslon Text', Georgia, serif;
+  --code: 'Fira Code', ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #0B1E39; --paper2: #102847; --ink: #E4EAF0; --ink2: #A9BCD3; --accent: #EADCB4; --rule: #29436A; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.65 var(--serif); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-left, 0px)) 80px; }
+header.top { display: flex; align-items: center; gap: 20px; border-bottom: 3px double var(--ink); padding-bottom: 14px; flex-wrap: wrap; }
+header.top img { height: 56px; width: auto; }
+header.top .meta { color: var(--ink2); font-size: 15px; }
+header.top .meta a { margin-right: 14px; }
+h1 { font: 400 clamp(34px, 5vw, 48px)/1.1 var(--display); margin: 28px 0 6px; }
+h2 { font: 400 28px/1.2 var(--display); margin: 56px 0 10px; padding-top: 12px; border-top: 1px solid var(--rule); }
+h3 { font: 400 21px/1.25 var(--display); margin: 28px 0 6px; }
+p, li { max-width: 72ch; }
+a { color: var(--accent); text-underline-offset: .18em; }
+em, i { font-style: italic; }
+code, pre { font-family: var(--code); font-size: 14px; }
+code { background: var(--paper2); padding: 1px 5px; border-radius: 3px; }
+pre { background: var(--paper2); padding: 14px 16px; border-radius: 4px; overflow-x: auto; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+.lead { font-size: 19px; color: var(--ink2); max-width: 64ch; }
+nav.toc { columns: 2; column-gap: 32px; margin: 20px 0 0; padding: 14px 18px; border: 1px solid var(--rule); border-radius: 4px; }
+nav.toc a { display: block; padding: 2px 0; }
+.table { overflow-x: auto; margin: 12px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--rule); }
+th { font: 400 15px/1.3 var(--display); color: var(--ink2); }
+td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; margin: 16px 0; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--rule); border-radius: 3px; }
+figcaption { font-size: 14px; color: var(--ink2); font-style: italic; margin-top: 4px; }
+.note { border-left: 3px solid var(--accent); padding: 4px 14px; color: var(--ink2); }
+footer { margin-top: 64px; border-top: 1px solid var(--rule); padding-top: 14px; font-size: 14px; color: var(--ink2); }
+@media (max-width: 640px) { nav.toc { columns: 1; } body { font-size: 16px; } }
+/* The logo file has day colours: on the night paper it sits on a small plate of day paper. */
+@media (prefers-color-scheme: dark) { header.top img { background: #EDEAE3; padding: 6px 10px; border-radius: 4px; } }

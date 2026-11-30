@@ -45,6 +45,14 @@
 		file_server
 	}
 
+	# Documentación técnica (docs/ del repo, la misma de GitHub Pages).
+	redir /docs /docs/ 308
+	handle /docs/* {
+		root * /srv
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
 	# Vista previa al compartir (RF-10): los bots que arman tarjetas no corren JavaScript, así
 	# que en las rutas de página reciben un HTML con Open Graph de la API (backend/app/share.py).
 	# Las personas y los buscadores siguen recibiendo la SPA.

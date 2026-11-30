@@ -76,7 +76,10 @@ services:
 
   web:
     <<: *comun
-    build: ../frontend
+    build:
+      context: ../frontend
+      additional_contexts:
+        docs: ../docs
     image: linneo-web:local
     user: "65534:65534"
     read_only: true

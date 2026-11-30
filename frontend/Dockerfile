@@ -14,4 +14,7 @@ FROM caddy:2.11.9-alpine
 RUN setcap -r /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist /srv
+# La documentación (docs/, la misma que publica GitHub Pages) en /docs; llega como
+# contexto adicional `docs` (ops/compose.prod.yml).
+COPY --from=docs . /srv/docs
 EXPOSE 8080
