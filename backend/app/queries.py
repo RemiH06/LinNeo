@@ -642,7 +642,7 @@ def graph_focus(key, children=60, grandchildren=15):
 
 # ── Geografía y totales ──
 
-def country_node(code, offset=0, limit=500, kingdom=None):
+def country_node(code, offset=0, limit=200, kingdom=None):
     """Especies con registros en un país (paginadas, de más a menos registros), con su
     desglose por reino precalculado en el nodo (04_export).
 

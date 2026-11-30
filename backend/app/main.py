@@ -334,7 +334,7 @@ def random_descendants(key: Key, n: int = Query(9, ge=1, le=20)):
 def map_country(
     code: Annotated[str, Path(pattern=r"^[A-Za-z]{2}$")],
     offset: Offset = 0,
-    limit: int = Query(500, ge=1, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
     kingdom: str | None = Query(None, max_length=40),
 ):
     """Especies presentes en un país, con el mismo formato que /taxon; kingdom filtra."""

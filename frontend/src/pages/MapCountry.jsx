@@ -17,10 +17,12 @@ import '../theme/taxon.css'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 // Lámina de un país: sus especies agrupadas por reino bajo la llave, filtro por
-// reino en el servidor (la página trae 500 en orden alfabético) y al margen el
+// reino en el servidor (páginas de 200, de más a menos registros: en frío cada ficha
+// cuesta, y 500 tardaban hasta 5 s) y al margen el
 // país en el mapa con su desglose por reino.
 
 const fmt = (n) => (n ?? 0).toLocaleString('es-MX')
+const PAGE = 200   // lo que trae /map/country por página
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 const hasContent = (s, k) => (k === 'common_names' ? s.common_names?.length > 0 : s.flags?.[k] > 0)
 const initialOf = (s) => ((s.name || '').split(/\s+/)[1] || s.name || '').charAt(0).toUpperCase()
@@ -158,7 +160,7 @@ export default function MapCountry() {
           {species.length > 0 && groups.length === 0 && <p className="taxon-count">Ninguna con estos filtros.</p>}
           {partial && !loading && (
             <button type="button" className="ctl load-more" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? 'Cargando…' : `Cargar ${fmt(Math.min(500, total - species.length))} más`}
+              {loadingMore ? 'Cargando…' : `Cargar ${fmt(Math.min(PAGE, total - species.length))} más`}
             </button>
           )}
         </section>
