@@ -47,6 +47,7 @@ from match import name_map  # noqa: E402
 GROUPS = ["birds", "grasshoppers", "bats", "frogs", "land mammals"]
 
 XENO_CANTO_API = "https://xeno-canto.org/api/3/recordings"
+PER_PAGE = 500
 COLUMNS = ['species_key', 'url', 'media_type', 'source_name', 'source_url', 'license',
            'creator', 'title', 'preview', 'duration', 'accessed_date']
 
@@ -148,7 +149,10 @@ class XenoCantoFetcher:
 
     def fetch_page(self, group: str, page: int) -> Optional[Dict]:
         """Pide una pagina de un grupo. Devuelve el JSON o None."""
-        params = {"query": f'grp:"{group}"', "key": self.api_key, "page": page}
+        # 500 por página (el máximo de la API v3): cada página tarda ~9 s en vez de ~4.6, pero son
+        # 5 veces menos (aves: 2,114 en vez de 10,570), unas 6 h en vez de 16. El progreso guardado
+        # cuenta páginas de este tamaño: si se cambia, borrar xeno_canto_progress.json.
+        params = {"query": f'grp:"{group}"', "key": self.api_key, "page": page, "per_page": PER_PAGE}
         for attempt in range(4):
             try:
                 resp = self.session.get(XENO_CANTO_API, params=params, timeout=60)
