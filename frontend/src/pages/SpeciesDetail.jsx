@@ -217,6 +217,7 @@ export default function SpeciesDetail({ speciesKey }) {
             <ul>{namesOther.map((x, i) => <li key={i} lang={x.lang}>{x.n} <span>{LANG_ES[x.lang] || x.lang}</span></li>)}</ul>
           </details>
         )}
+        <p className="sp-compare"><Link to={`/comparar?a=${data.key}`}>Comparar con otra especie</Link></p>
       </header>
 
       <div className="species-body">

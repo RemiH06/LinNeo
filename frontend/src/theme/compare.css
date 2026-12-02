@@ -1,0 +1,39 @@
+/* Comparar dos especies (pages/Compare.jsx): dos columnas iguales y la tabla de rangos. */
+.cmp-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-bottom: 40px; }
+.cmp-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cmp-photo { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; background: var(--paper2); border: 1px solid var(--rule); }
+.cmp-photo img { width: 100%; height: 100%; object-fit: cover; }
+.cmp-noimg { font-size: var(--fs-meta); font-style: italic; color: var(--ink2); }
+.cmp-name { font: 400 var(--fs-h3)/1.2 var(--serif); margin: 4px 0 0; }
+.cmp-name a { color: var(--ink); }
+.cmp-common { margin: 0; color: var(--ink2); }
+.cmp-facts { margin: 4px 0; display: grid; gap: 0; }
+.cmp-facts div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.cmp-facts dt { color: var(--ink2); }
+.cmp-facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.cmp-side .ctl { align-self: flex-start; }
+.cmp-pick { padding-top: 6px; }
+
+.cmp-lineage, .cmp-range { margin-bottom: 40px; }
+.cmp-verdict { margin: 0 0 14px; max-width: 62ch; }
+.cmp-table-wrap { overflow-x: auto; }
+.cmp-table { border-collapse: collapse; width: 100%; max-width: 860px; }
+.cmp-table th, .cmp-table td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+.cmp-table thead th { font-weight: 400; color: var(--ink2); }
+.cmp-table tbody th { font-weight: 400; font-style: italic; color: var(--ink2); width: 7rem; }
+.cmp-table tr.shared td { text-align: center; color: var(--ink); background: color-mix(in oklab, var(--paper), var(--k-ink, var(--accent)) 7%); }
+.cmp-table tr[aria-current] td { border-bottom: 2px solid var(--accent); }
+.cmp-mark { font-style: italic; color: var(--accent); }
+.cmp-none { font-style: italic; color: var(--ink2); }
+.cmp-table [data-rank="genus"], .cmp-table [data-rank="species"] { font-style: italic; }
+
+.cmp-countries { list-style: none; margin: 0; padding: 0; columns: 3 14rem; column-gap: 28px; }
+.cmp-countries li { padding: 3px 0; break-inside: avoid; }
+.cmp-countries span { color: var(--ink2); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .cmp-sides { grid-template-columns: 1fr; gap: 28px; }
+}
+/* Zona táctil de 24 px en los enlaces de la tabla (WCAG 2.5.8). */
+.cmp-table a { display: inline-block; padding-block: 3px; }
+.cmp-countries a { display: inline-block; padding-block: 3px; }

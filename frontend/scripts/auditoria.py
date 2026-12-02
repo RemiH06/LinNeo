@@ -19,7 +19,7 @@ RUTAS = {
     "inicio": "/", "especie": "/species/5219426", "familia": "/taxon/family/9703", "reino": "/taxon/kingdom/1",
     "galeria": "/taxon/family/9703/gallery", "sonidos": "/taxon/family/5290/sounds", "infografia": "/taxon/family/5290/infographic",
     "busqueda": "/search?q=jaguar", "mapa": "/map", "continente": "/map/Europe", "pais": "/map/country/MX",
-    "creditos": "/creditos",
+    "creditos": "/creditos", "comparar": "/comparar?a=5219426&b=5219404",
 }
 SOLO = sys.argv[1].split(",") if len(sys.argv) > 1 else None
 

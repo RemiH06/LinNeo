@@ -30,8 +30,11 @@ export const ISO_CONTINENT = {
 
 let displayNames = null
 try { displayNames = new Intl.DisplayNames(['es'], { type: 'region' }) } catch { /* */ }
+// Códigos de GBIF que no son países ISO: Intl no los conoce.
+const EXTRA = { XZ: 'Aguas internacionales' }
 export function isoToName(code) {
   if (!code) return code
+  if (EXTRA[code]) return EXTRA[code]
   try { return displayNames ? displayNames.of(code) || code : code } catch { return code }
 }
 

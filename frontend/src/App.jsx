@@ -20,6 +20,7 @@ const TaxonGallery = lazy(() => import('./pages/TaxonGallery'))
 const SoundTree = lazy(() => import('./pages/SoundTree'))
 const TaxonInfographic = lazy(() => import('./pages/TaxonInfographic'))
 const Credits = lazy(() => import('./pages/Credits'))
+const Compare = lazy(() => import('./pages/Compare'))
 
 function SpeciesPage() {
   const { key } = useParams()
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="/map/country/:code" element={page(<MapCountry />)} />
             <Route path="/map/*" element={page(<MapExplorer />)} />
             <Route path="/creditos" element={page(<Credits />)} />
+            <Route path="/comparar" element={page(<Compare />)} />
             <Route path="*" element={page(<NotFound />)} />
           </Routes>
           <footer className="colophon">

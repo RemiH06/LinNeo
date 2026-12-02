@@ -206,6 +206,7 @@ def geography(con):
                           CASE WHEN bool_or(status = 'native') THEN 'native' ELSE 'introduced' END
                               AS status
                    FROM {enriched('wcvp')} GROUP BY ALL) w USING (taxonID, country_key)
+        WHERE o.country_key <> 'ZZ'   -- "región desconocida" de GBIF: registros sin país
         GROUP BY o.taxonID, o.country_key
     """)
     # Especies por reino en cada país, de más a menos: la lámina de país las lee del nodo

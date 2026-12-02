@@ -11,6 +11,7 @@ import '../theme/search.css'
   común, así "jaguar" encuentra Panthera onca) y luego los nombres científicos
   que contienen la cadena (/search/clades). Enter abre la sugerencia marcada,
   una coincidencia exacta o la página de resultados.
+  Con onPick no navega: solo ofrece especies y entrega la elegida (comparar).
 */
 const RANK_ES = {
   biota: 'Biota', domain: 'Dominio', kingdom: 'Reino', phylum: 'Filo', class: 'Clase',
@@ -35,7 +36,8 @@ export function matchNote(r, query) {
   return common ? `«${common}»` : null
 }
 
-export default function SearchBox({ initial = '', inputRef, onNavigate }) {
+export default function SearchBox({ initial = '', inputRef, onNavigate, onPick, inputId = 'buscar',
+  label = 'Buscar una especie o un grupo', placeholder = 'Buscar especie o grupo…' }) {
   const navigate = useNavigate()
   const { dark } = useTheme()
   const [q, setQ] = useState(initial)
@@ -75,9 +77,10 @@ export default function SearchBox({ initial = '', inputRef, onNavigate }) {
         if (id !== seq.current) return   // llegó tarde: ya se escribió otra cosa
         if (full.status === 'rejected' && clades.status === 'rejected') { setResults([]); setFailed(true) }
         else {
-          const merged = [...(full.value?.results || [])]
+          let merged = [...(full.value?.results || [])]
           for (const rank of Object.keys(clades.value?.groups || {}))
             for (const g of clades.value.groups[rank]) merged.push(...g.items)
+          if (onPick) merged = merged.filter((r) => r.rank === 'species')
           const seen = new Set()
           setResults(merged.filter((r) => !seen.has(r.key) && seen.add(r.key)).slice(0, MAX))
         }
@@ -87,14 +90,17 @@ export default function SearchBox({ initial = '', inputRef, onNavigate }) {
   }
 
   function go(path) { navigate(path); close(); onNavigate?.() }
-  function openResult(r) { setQ(''); setResults([]); go(hrefOf(r)) }
+  function openResult(r) {
+    setQ(''); setResults([])
+    if (onPick) { close(); onPick(r) } else go(hrefOf(r))
+  }
   function submit() {
     const term = q.trim()
     if (!term) return
     if (active >= 0 && results[active]) return openResult(results[active])
     const exact = results.find((r) => r.name?.toLowerCase() === term.toLowerCase())
     if (exact) return openResult(exact)
-    go(`/search?q=${encodeURIComponent(term)}`)
+    if (!onPick) go(`/search?q=${encodeURIComponent(term)}`)
   }
   function onKeyDown(e) {
     if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, results.length - 1)) }
@@ -107,23 +113,23 @@ export default function SearchBox({ initial = '', inputRef, onNavigate }) {
   const term = q.trim()
   return (
     <div className="search" ref={wrapRef}>
-      <label htmlFor="buscar" className="sr-only">Buscar una especie o un grupo</label>
-      <input id="buscar" ref={ref} className="search-input" type="search" value={q} autoComplete="off"
-        role="combobox" aria-expanded={show} aria-controls="sugerencias" aria-autocomplete="list"
-        aria-activedescendant={active >= 0 ? `sug-${active}` : undefined}
+      <label htmlFor={inputId} className="sr-only">{label}</label>
+      <input id={inputId} ref={ref} className="search-input" type="search" value={q} autoComplete="off"
+        role="combobox" aria-expanded={show} aria-controls={`${inputId}-sug`} aria-autocomplete="list"
+        aria-activedescendant={active >= 0 ? `${inputId}-${active}` : undefined}
         onChange={(e) => onChange(e.target.value)} onKeyDown={onKeyDown} onFocus={() => setOpen(true)}
-        placeholder="Buscar especie o grupo…" />
+        placeholder={placeholder} />
       {show && (
-        <ul id="sugerencias" className="search-list" role="listbox" aria-label="Sugerencias">
+        <ul id={`${inputId}-sug`} className="search-list" role="listbox" aria-label="Sugerencias">
           {loading && results.length === 0 && <li className="search-status" role="presentation">Buscando…</li>}
           {!loading && failed && <li className="search-status" role="presentation">No se pudo buscar.</li>}
           {!loading && !failed && results.length === 0 && (
-            <li className="search-status" role="presentation">Sin coincidencias. Enter busca «{term}» en todo el árbol.</li>
+            <li className="search-status" role="presentation">{onPick ? 'Ninguna especie coincide.' : `Sin coincidencias. Enter busca «${term}» en todo el árbol.`}</li>
           )}
           {results.map((r, i) => {
             const note = matchNote(r, term)
             return (
-              <li key={r.key} id={`sug-${i}`} role="option" aria-selected={i === active}
+              <li key={r.key} id={`${inputId}-${i}`} role="option" aria-selected={i === active}
                 className="search-option" data-rank={r.rank}
                 onMouseDown={(e) => { e.preventDefault(); openResult(r) }} onMouseEnter={() => setActive(i)}>
                 <span className="dot" style={{ background: kingdomInk(r.kingdom, dark) }} aria-hidden="true" />
@@ -137,7 +143,7 @@ export default function SearchBox({ initial = '', inputRef, onNavigate }) {
               </li>
             )
           })}
-          {results.length > 0 && (
+          {results.length > 0 && !onPick && (
             <li className="search-status search-all" role="presentation">
               <button type="button" className="ctl" onMouseDown={(e) => { e.preventDefault(); go(`/search?q=${encodeURIComponent(term)}`) }}>
                 Ver todos los resultados de «{term}»
