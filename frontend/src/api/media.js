@@ -17,7 +17,8 @@ export function thumb(url, width = 330) {
   const ext = file.split('.').pop().toLowerCase()
   const suffix = ext === 'svg' ? '.png' : RASTER.has(ext) ? '' : null   // TIFF, PDF, etc.: el original
   if (suffix === null) return url
-  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${a}/${ab}/${file}/${w}px-${file}${suffix}`
+  // Por la caché de Bakery (ops/miniaturas.conf): mismo origen, Wikimedia no ve al visitante.
+  return `/img/commons/thumb/${a}/${ab}/${file}/${w}px-${file}${suffix}`
 }
 
 // Enlaces que vienen de los datos (GBIF y demás fuentes): solo http(s). Un

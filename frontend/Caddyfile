@@ -45,6 +45,11 @@
 		file_server
 	}
 
+	# Miniaturas de Commons desde la caché de Bakery (ops/miniaturas.conf).
+	handle /img/commons/* {
+		reverse_proxy miniaturas:8081
+	}
+
 	# Mapa del sitio, armado por la API desde el grafo.
 	handle /sitemap.xml {
 		reverse_proxy api:8035

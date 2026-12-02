@@ -102,6 +102,31 @@ services:
       timeout: 5s
       retries: 3
 
+  miniaturas:
+    <<: *comun
+    image: nginx:1.27.4-alpine
+    read_only: true
+    tmpfs:
+      - /var/run
+      - /tmp
+    volumes:
+      - ./miniaturas.conf:/etc/nginx/conf.d/default.conf:ro
+      - miniaturas:/var/cache/nginx
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]   # el master de nginx baja a su usuario `nginx`
+    mem_limit: 128m
+    pids_limit: 64
+    # Necesita salir a internet (upload.wikimedia.org); Caddy le llega por `default`.
+    networks: [default]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/salud"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  miniaturas:
+
 networks:
   interna:
     internal: true
