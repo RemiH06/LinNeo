@@ -21,6 +21,8 @@ $PY pipeline/fetchers/gbif_occurrences_fetcher.py
 [ -f biodiversity_data/globi/pairs.parquet ] || $PY pipeline/fetchers/globi_fetcher.py
 # Genoma (S8): GoaT, ~10 min; para refrescar, borrar goat/genomes.csv.
 [ -f biodiversity_data/goat/genomes.csv ] || $PY pipeline/fetchers/goat_fetcher.py
+# Cariotipo (S8): NCBI Datasets, ~10 mil ensamblados a 4 por segundo (~1 h); retoma.
+[ -f biodiversity_data/ncbi/karyotypes.csv ] || $PY pipeline/fetchers/ncbi_karyotype_fetcher.py
 $PY pipeline/03_enrich.py
 
 if [ "${1:-}" = "--missing" ]; then

@@ -21,6 +21,14 @@
 	}
 
 	handle_path /api/* {
+		# Preguntas libres (S8, RF-07): privadas. Cloudflare Access protege /preguntar y
+		# /api/ask; si alguien quitara esa regla, sin su cabecera aquí no pasa (la API
+		# también la exige).
+		@ask_sin_access {
+			path /ask
+			not header Cf-Access-Jwt-Assertion *
+		}
+		respond @ask_sin_access "Solo con sesión de Cloudflare Access" 403
 		reverse_proxy api:8035
 	}
 

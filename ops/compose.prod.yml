@@ -61,10 +61,21 @@ services:
       NEO4J_URI: bolt://neo4j:7687
       NEO4J_USER: neo4j
       NEO4J_PASSWORD: ${NEO4J_PASSWORD}
+      # Preguntas privadas (S8, RF-07): la entrada baja de Wicker por su red de Docker.
+      # ~/.config/linneo.env (600) del WSL trae WICKER_KEY y la sesión que se acepta:
+      # LINNEO_ACCESS_TEAM (<equipo>.cloudflareaccess.com), LINNEO_ACCESS_AUD (etiqueta AUD de
+      # la aplicación de Access) y LINNEO_ASK_EMAILS (correos permitidos, separados por coma).
+      # Si falta cualquiera, /ask da 404 (backend/app/access.py).
+      WICKER_URL: http://wicker:8064/v1
+    env_file:
+      - path: ${HOME}/.config/linneo.env
+        required: false
     cpus: 2
     mem_limit: 512m
     pids_limit: 128
-    networks: [interna]
+    # `wicker` no es interna: le da a la API salida a la red, como a Senku. Necesaria para
+    # llegar a Wicker; la API no hace otras peticiones salientes.
+    networks: [interna, wicker]
     depends_on:
       neo4j:
         condition: service_healthy
@@ -130,3 +141,5 @@ volumes:
 networks:
   interna:
     internal: true
+  wicker:
+    external: true

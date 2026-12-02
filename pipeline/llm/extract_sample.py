@@ -61,14 +61,15 @@ Text about {name}:
 
 def env():
     vals = {}
-    for line in (REPO / ".env").read_text(encoding="utf-8").splitlines():
+    dotenv = REPO / ".env"
+    for line in dotenv.read_text(encoding="utf-8").splitlines() if dotenv.exists() else []:
         if "=" in line and not line.lstrip().startswith("#"):
             k, v = line.split("=", 1)
             vals[k.strip()] = v.strip()
     url, key = os.getenv("WICKER_URL", vals.get("WICKER_URL")), os.getenv("WICKER_KEY", vals.get("WICKER_KEY"))
     if not url or not key:
         sys.exit("faltan WICKER_URL y WICKER_KEY en .env")
-    return url.rstrip("/"), key
+    return url.rstrip("/").removesuffix("/v1"), key   # acepta la base con o sin /v1
 
 
 def sample(n):

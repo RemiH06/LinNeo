@@ -25,7 +25,7 @@
 <p class="lead">LinNeo turns the GBIF Backbone Taxonomy into a graph you can walk: 2.6 million species,
 each under its full lineage, with photographs, recordings, texts and the countries where it has
 been recorded. This page describes how the data is built, how it is stored and how the site reads it.
-It covers version 2 (API 2.10, November 2026).</p>
+It covers version 2 (API 2.12, December 2026).</p>
 
 <nav class="toc" aria-label="Contents">
   <a href="#overview">Overview</a>
@@ -87,7 +87,10 @@ complete list, with licenses, citations and DOIs, is on the
   <tr><td>GBIF Backbone Taxonomy (2023-08-28)</td><td>The tree, synonyms, vernacular names, global IUCN status, images, descriptions, references, type specimens</td><td>It is the key</td></tr>
   <tr><td>GBIF occurrence SQL download (DOI 10.15468/dl.jynyqg)</td><td>Records per species and country: observations, specimens, iNaturalist, eBird</td><td>Species name within kingdom (the download is keyed by Catalogue of Life)</td></tr>
   <tr><td>WCVP, Royal Botanic Gardens, Kew</td><td>Native or introduced, for plants</td><td>Scientific name within Plantae; TDWG regions to ISO countries</td></tr>
-  <tr><td>Wikidata</td><td>Bridge to Wikipedia (property P846) and common names</td><td>GBIF id on the item</td></tr>
+  <tr><td>GloBI, Global Biotic Interactions (CC0, DOI 10.5281/zenodo.22691479)</td><td>Who eats, pollinates, parasitizes or hosts whom, from hundreds of studies and collections</td><td>Species or genus name within kingdom on both sides (GloBI ids are COL, EOL, NCBI…, not GBIF)</td></tr>
+  <tr><td>GoaT, Genomes on a Tree</td><td>Genome size, chromosome number (2n and n), best assembly; direct measurements only</td><td>NCBI taxid through Wikidata (P685 to P846), then unique name</td></tr>
+  <tr><td>NCBI Datasets</td><td>Length of each chromosome of the reference assembly (karyotype)</td><td>Same as GoaT</td></tr>
+  <tr><td>Wikidata</td><td>Bridge to Wikipedia (property P846), to NCBI (P685) and common names</td><td>GBIF id on the item</td></tr>
   <tr><td>Wikipedia (es, en)</td><td>Summaries</td><td>Through the Wikidata bridge</td></tr>
   <tr><td>Wikimedia Commons</td><td>Photographs and illustrations</td><td>Article title</td></tr>
   <tr><td>xeno-canto</td><td>Recordings</td><td>Scientific name</td></tr>
@@ -101,12 +104,12 @@ re-running a stage after a crash continues or overwrites. <code>bash ops/build.s
   <tr><th>Stage</th><th>Does</th></tr>
   <tr><td><code>00_download_backbone.py</code></td><td>Downloads the dated backbone, checks its size and extracts seven TSV files.</td></tr>
   <tr><td><code>01_backbone.py</code></td><td>Builds <code>taxa.parquet</code> and <code>synonyms.parquet</code>. Nodes are accepted taxa plus the <i>doubtful</i> ones that are ancestors of an accepted one. Writes nothing if an invariant fails.</td></tr>
-  <tr><td><code>02_wikidata_ids.py</code></td><td>The Wikidata bridge: GBIF id to item and to the Spanish and English articles.</td></tr>
+  <tr><td><code>02_wikidata_ids.py</code></td><td>The Wikidata bridge: GBIF id to item, to the Spanish and English articles and to the NCBI taxid.</td></tr>
   <tr><td><code>fetchers/</code></td><td>One script per external source. Resumable; they keep their own progress files.</td></tr>
   <tr><td><code>03_enrich.py</code></td><td>Matches each source to a node and writes <code>v2/enriched/*.parquet</code>; whatever does not match goes to <code>rejects.parquet</code> with its reason.</td></tr>
   <tr><td><code>04_export.py</code></td><td>Collapses duplicates, computes aggregates per taxon and writes gzipped CSV for the import.</td></tr>
   <tr><td><code>ops/import.sh</code></td><td><code>neo4j-admin database import full</code>, then <code>ops/schema.cypher</code>. About one minute.</td></tr>
-  <tr><td><code>05_check_graph.py</code></td><td>Checks the loaded graph: one parent per node, everything reachable from Biota, counts per rank, and known ranges (jaguar in the Americas, robin in the Old World, oak native in Germany).</td></tr>
+  <tr><td><code>05_check_graph.py</code></td><td>Checks the loaded graph: one parent per node, everything reachable from Biota, counts per rank, and known ranges (jaguar in the Americas, robin in the Old World, oak native in Germany), interactions (the jaguar eats some species, the honey bee pollinates plants) and chromosome numbers (human 46, <i>Arabidopsis</i> 10).</td></tr>
 </table></div>
 <h3>Matching</h3>
 <p><code>pipeline/match.py</code> tries, in order: the GBIF id (direct or through a synonym), the name
@@ -121,11 +124,12 @@ every species with a kingdom, and counts per rank against the backbone.</p>
 <h2 id="model">Graph model</h2>
 <div class="table"><table>
   <tr><th>Element</th><th>Properties</th></tr>
-  <tr><td><code>(:Taxon:&lt;Rank&gt;)</code></td><td><code>taxonID</code>, <code>name</code>, <code>nameLower</code>, <code>rank</code>, <code>kingdom</code>, <code>synonyms[]</code>, <code>commonNames[]</code> with parallel <code>commonNamesLanguages[]</code>, <code>conservation_overall(_code)</code>, <code>habit</code>; aggregates over the subtree: <code>speciesCount</code>, <code>withImage</code>, <code>withSound</code>, <code>withText</code>, <code>withCommonName</code>, <code>withContent</code>, <code>countries[]</code>, <code>iucnCodes[]</code>/<code>iucnCounts[]</code></td></tr>
+  <tr><td><code>(:Taxon:&lt;Rank&gt;)</code></td><td><code>taxonID</code>, <code>name</code>, <code>nameLower</code>, <code>rank</code>, <code>kingdom</code>, <code>synonyms[]</code>, <code>commonNames[]</code> with parallel <code>commonNamesLanguages[]</code>, <code>conservation_overall(_code)</code>, <code>habit</code>; genome from GoaT and NCBI: <code>ncbiTaxonID</code>, <code>genomeSize</code>, <code>chromosomeNumber</code>, <code>haploidNumber</code>, <code>assemblyLevel</code>, <code>assemblySpan</code>, <code>karyotypeAccession</code> with parallel <code>karyotypeNames[]</code> and <code>karyotypeLengths[]</code>; aggregates over the subtree: <code>speciesCount</code>, <code>withImage</code>, <code>withSound</code>, <code>withText</code>, <code>withCommonName</code>, <code>withContent</code>, <code>countries[]</code>, <code>iucnCodes[]</code>/<code>iucnCounts[]</code></td></tr>
   <tr><td><code>-[:HAS_CHILD]-&gt;</code></td><td>Exactly one parent per taxon</td></tr>
   <tr><td><code>-[:HAS_DESCRIPTION]-&gt;(:Description)</code></td><td><code>text</code>, <code>lang</code>, <code>type</code> (summary, description, reference, type_specimen…), source</td></tr>
   <tr><td><code>-[:HAS_MEDIA]-&gt;(:Media)</code></td><td><code>media_type</code> (image, sound), <code>url</code>, <code>creator</code>, <code>license</code>, source; recordings add <code>preview</code> and <code>duration</code></td></tr>
   <tr><td><code>-[:FOUND_IN]-&gt;(:Country)</code></td><td><code>records</code>, <code>observations</code>, <code>specimens</code>, <code>inaturalist</code>, <code>ebird</code>, <code>status</code> (native or introduced, plants only)</td></tr>
+  <tr><td><code>(:Taxon)-[:INTERACTS]-&gt;(:Taxon)</code></td><td><code>type</code> (eats, pollinates, visitsFlowersOf, dispersesSeedsOf, parasiteOf, pathogenOf, vectorOf, hasHost, mycorrhizaOf, epiphyteOf, mutualistOf, symbiontOf), <code>records</code>, <code>refs</code>, <code>datasets</code>, <code>source</code>. One direction per type: "A eatenBy B" is stored as B eats A. Species and genera only.</td></tr>
   <tr><td><code>(:Country)-[:PART_OF]-&gt;(:Continent)</code></td><td>Countries carry <code>kingdoms[]</code> and <code>kingdomCounts[]</code>, precomputed</td></tr>
 </table></div>
 <p>Indexes: unique <code>taxonID</code> and country key; a full-text index over name, synonyms and common
@@ -142,7 +146,7 @@ constraint index and scans 2.6 million nodes.</p>
   <tr><td><code>/stats</code></td><td>Totals of the graph</td></tr>
   <tr><td><code>/search?q=</code></td><td>Taxa by scientific name, synonym or common name; exact matches first</td></tr>
   <tr><td><code>/search/clades[/{rank}]?q=&amp;mode=</code></td><td>Substring search inside a rank, grouped by kingdom</td></tr>
-  <tr><td><code>/species/{key}</code></td><td>Full species page: lineage, names, texts, media, distribution, relatives</td></tr>
+  <tr><td><code>/species/{key}</code></td><td>Full species page: lineage, names, texts, media, distribution, relatives, interactions (grouped by type and direction, up to 24 per group by records) and genome</td></tr>
   <tr><td><code>/taxon/{key}</code></td><td>A higher taxon with its direct children (paginated) and aggregates</td></tr>
   <tr><td><code>/taxon/{key}/gallery</code>, <code>/sounds</code>, <code>/infographic</code></td><td>Species with an image, the sound tree, the poster data</td></tr>
   <tr><td><code>/graph</code>, <code>/graph/{key}</code></td><td>Home graph and a graph centered on a taxon</td></tr>
@@ -196,6 +200,8 @@ ops/prod.sh up -d</code></pre>
   <li>Distribution means "has GBIF records here", not native range. Records follow where people look: well-sampled countries and charismatic species dominate.</li>
   <li>About 8 % of the species names in the occurrence download do not exist in the 2023 backbone and are left out.</li>
   <li>Articles of monotypic taxa may land on the genus or on the species, depending on the Wikidata item.</li>
+  <li>Interactions mean "someone recorded this", not how common it is. GloBI mixes studies, collections and citizen observations; about 17 % of its names are not in the 2023 backbone. One dataset (bmpo) stores parasite links backwards and is flipped, as is any row with a vertebrate parasitizing a non-vertebrate.</li>
+  <li>Genome values are GoaT's direct measurements only; GoaT also estimates from relatives, and those estimates are left out (the jaguar has no direct genome size).</li>
   <li>AmphibiaWeb is not included: its data needs explicit permission.</li>
 </ul>
 

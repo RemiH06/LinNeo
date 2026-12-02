@@ -76,6 +76,10 @@ KINGDOMS = {
 # parásitos de mamíferos de Brasil) pone al mamífero como `parasiteOf` del parásito: el
 # jaguar salía "parásito de" garrapatas y virus. Revisado el 2026-12-02 (13,203 filas).
 INVERTED = {"globalbioticinteractions/bmpo"}
+# Fuera de esos, hay filas sueltas al revés (trophiCH: aves y mamíferos "parasiteOf" ácaros y
+# nematodos). Un cordado no parasita ni enferma a algo que no es cordado: esas se voltean.
+# Ave sobre ave (parásitos de nidada como el tordo) queda como viene.
+CHORDATE_FLIP = ("parasiteOf", "pathogenOf")
 
 
 def download(name):
@@ -127,7 +131,11 @@ def summarize():
                    count(DISTINCT dataset) AS datasets
             FROM (
                 SELECT {side('source')} AS a, {side('target')} AS b, t.type,
-                       t.flip <> (v.dataset IS NOT NULL) AS flip,
+                       t.flip <> (v.dataset IS NOT NULL
+                                  OR (t.type IN {CHORDATE_FLIP}
+                                      AND i.sourceTaxonPhylumName = 'Chordata'
+                                      AND coalesce(i.targetTaxonPhylumName, '') <> 'Chordata'))
+                           AS flip,
                        coalesce(nullif(i.referenceDoi, ''), nullif(i.referenceCitation, '')) AS ref,
                        i.sourceNamespace AS dataset
                 FROM read_parquet('{RAW.as_posix()}') i

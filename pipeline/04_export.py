@@ -104,6 +104,14 @@ def taxa(con):
                      + (haploid_number IS NOT NULL)::INT + (assembly_level IS NOT NULL)::INT DESC,
                      ncbi) = 1
     """)
+    # Cariotipo (S8, RF-03): un ensamblado por nodo; gana el casado por ID.
+    con.execute(f"""
+        CREATE TEMP TABLE karyotype AS
+        SELECT taxonID, accession, string_split(chromosomes, '|') AS names,
+               list_transform(string_split(lengths, '|'), lambda x: x::BIGINT) AS lengths
+        FROM {enriched('karyotypes')}
+        QUALIFY row_number() OVER (PARTITION BY taxonID ORDER BY method = 'id' DESC, accession) = 1
+    """)
     aggregates.build(con, f"read_parquet('{TAXA.as_posix()}')", "content",
                      "(SELECT taxonID, country_key FROM distribution)",
                      "(SELECT taxonID, conservation_overall_code AS code FROM conservation)")
@@ -119,6 +127,9 @@ def taxa(con):
                g.chromosome_number AS "chromosomeNumber:int",
                g.haploid_number AS "haploidNumber:int", g.assembly_level AS assemblyLevel,
                g.assembly_span AS "assemblySpan:long",
+               ky.accession AS karyotypeAccession,
+               {clean_list('ky.names')} AS "karyotypeNames:string[]",
+               array_to_string(ky.lengths, chr(31)) AS "karyotypeLengths:long[]",
                coalesce(a.speciesCount, 0) AS "speciesCount:long",
                coalesce(a.withImage, 0) AS "withImage:long",
                coalesce(a.withSound, 0) AS "withSound:long",
@@ -136,6 +147,7 @@ def taxa(con):
         LEFT JOIN habit h USING (taxonID)
         LEFT JOIN agg a USING (taxonID)
         LEFT JOIN genome g USING (taxonID)
+        LEFT JOIN karyotype ky USING (taxonID)
     """, "taxa")
     copy(con, f"""
         SELECT parentID AS ":START_ID(Taxon)", taxonID AS ":END_ID(Taxon)", 'HAS_CHILD' AS ":TYPE"

@@ -83,3 +83,20 @@
 .kin-more { margin: 10px 0 0; font-size: var(--fs-small); }
 .kin-more a { display: inline-block; min-height: 24px; padding-top: 2px; }
 .sp-compare { margin: 6px 0 0; font-size: var(--fs-small); }
+
+/* Cariotipo (S8): barras a escala, ancladas abajo como un cariograma. */
+.karyotype { margin: 0 0 10px; }
+.karyo-bars { display: flex; align-items: flex-end; gap: 2px; height: 96px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.karyo-bar { flex: 1 1 0; min-width: 2px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.karyo-bar > span { display: block; width: 100%; max-width: 10px; border-radius: 3px; background: var(--ink2); }
+.karyo-bar small { font-size: 0.6rem; line-height: 1; margin-top: 2px; color: var(--ink2); }
+.karyotype figcaption { font-size: var(--fs-small); color: var(--ink2); margin: 6px 0 4px; }
+
+/* Preguntar (S8): página privada. */
+.ask { max-width: 46rem; }
+.ask label { display: block; font-size: var(--fs-small); color: var(--ink2); margin-bottom: 4px; }
+.ask-row { display: flex; gap: 8px; }
+.ask-row input { flex: 1; min-height: 40px; padding: 6px 10px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--rule); border-radius: 4px; }
+.ask-examples { list-style: none; padding: 0; margin: 14px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-answer { margin-top: 24px; }
+.ask-answer > p:first-of-type { line-height: 1.6; }

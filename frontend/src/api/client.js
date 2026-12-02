@@ -36,6 +36,20 @@ export const api = {
   },
   randomDescendants: (key, n = 9) => get(`/random/${key}?n=${n}`),
   today: () => get('/today'),
+  // Preguntas libres (S8): privada, detrás de Cloudflare Access.
+  ask: async (question) => {
+    const res = await fetch(`${API_BASE}/ask`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }),
+    })
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}))
+      const err = new Error(detail.detail || `Error ${res.status}`)
+      err.status = res.status
+      err.retryAfter = Number(res.headers.get('Retry-After')) || null
+      throw err
+    }
+    return res.json()
+  },
   mapCountry: (code, { offset = 0, kingdom } = {}) => {
     const qs = new URLSearchParams({ offset })
     if (kingdom) qs.set('kingdom', kingdom)

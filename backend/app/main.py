@@ -23,9 +23,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from neo4j.exceptions import DriverError, Neo4jError
 
-from . import db, queries, share
+from pydantic import BaseModel, Field
 
-API_VERSION = "2.11.0"
+from . import access, db, queries, rag, share
+
+API_VERSION = "2.12.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]
@@ -317,6 +319,38 @@ def random_pool(
 def sitemap():
     """Mapa del sitio: inicio, mapa, créditos, docs, taxones de reino a familia y países."""
     return Response(queries.sitemap_xml(), media_type="application/xml")
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=3, max_length=300)
+
+
+ASK_PER_HOUR = int(os.getenv("LINNEO_ASK_PER_HOUR", "60"))
+_asked: dict[str, list[float]] = {}   # correo -> momentos de sus preguntas en la última hora
+
+
+@app.post("/ask")
+def ask(body: Question, request: Request):
+    """Pregunta libre sobre el grafo (S8, RF-07). Solo para los correos de LINNEO_ASK_EMAILS:
+    Cloudflare Access protege la ruta y aquí se verifica su JWT (firma, audiencia, emisor,
+    expiración y correo). En prod, sin esa configuración la ruta no existe (404)."""
+    if not rag.ENABLED or (PROD and not access.CONFIGURED):
+        raise HTTPException(404)
+    who = "dev"
+    if PROD:
+        try:
+            who = access.allowed_email(request.headers.get("cf-access-jwt-assertion"))
+        except access.Denied:
+            raise HTTPException(403, "Solo con sesión autorizada") from None
+    now = time.monotonic()
+    recent = [t for t in _asked.get(who, []) if now - t < 3600]
+    if len(recent) >= ASK_PER_HOUR:
+        return _busy("Demasiadas preguntas en una hora", 429, 3600 - (now - recent[0]))
+    _asked[who] = recent + [now]
+    try:
+        return rag.ask(body.question)
+    except rag.Unavailable as e:
+        return _busy(str(e), 503, e.retry_after)
 
 
 @app.get("/share", response_class=HTMLResponse)

@@ -3,5 +3,6 @@ Allow: /
 Disallow: /api/
 Disallow: /xc/
 Disallow: /search
+Disallow: /preguntar
 
 Sitemap: https://linneo.remlam.dev/sitemap.xml

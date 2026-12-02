@@ -120,7 +120,9 @@ def load_fixture(driver):
         sp = SPECIES.get(key)
         if key == ONCA:   # GoaT: sin tamaño de genoma directo (solo estimado, se descarta)
             props.update(ncbiTaxonID="9690", chromosomeNumber=38, haploidNumber=19,
-                         assemblyLevel="Chromosome", assemblySpan=2487960463)
+                         assemblyLevel="Chromosome", assemblySpan=2487960463,
+                         karyotypeAccession="GCF_046562885.1", karyotypeNames=["A1", "X"],
+                         karyotypeLengths=[239000000, 129000000])
         if sp:
             props.update(commonNames=sp["commonNames"],
                          commonNamesLanguages=sp["commonNamesLanguages"],
@@ -234,7 +236,68 @@ class ApiTest(unittest.TestCase):
         g = self.get(f"/species/{ONCA}")["genome"]
         self.assertEqual((g["ncbi"], g["chromosome_number"], g["haploid_number"], g["genome_size"]),
                          ("9690", 38, 19, None))
+        self.assertEqual(g["karyotype"], {"accession": "GCF_046562885.1", "names": ["A1", "X"],
+                                          "lengths": [239000000, 129000000]})
         self.assertIsNone(self.get(f"/species/{LEO}")["genome"])
+
+    def test_ask_is_private(self):
+        """Solo un JWT de Access firmado por el equipo, con la audiencia y el correo permitidos."""
+        import time as _time
+
+        import jwt
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        from app import access, rag
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+        class Jwks:   # en lugar de pedir las llaves públicas a Cloudflare
+            def get_signing_key_from_jwt(self, token):
+                return type("K", (), {"key": key.public_key()})()
+
+        def token(signer=key, aud="aud-1", email="remi@example.org", exp=3600,
+                  iss="https://equipo.example"):
+            now = int(_time.time())
+            return jwt.encode({"aud": aud, "iss": iss, "email": email, "iat": now,
+                               "exp": now + exp}, signer, algorithm="RS256")
+
+        body = {"question": "¿Qué come el jaguar?"}
+
+        def post(tok=None):
+            return self.client.post("/ask", json=body,
+                                    headers={"Cf-Access-Jwt-Assertion": tok} if tok else {})
+
+        saved = (rag.ENABLED, main.PROD, rag.ask, access.CONFIGURED, access.TEAM, access.AUD,
+                 access.EMAILS, access._jwks)
+        try:
+            rag.ENABLED, main.PROD = False, True
+            self.assertEqual(post(token()).status_code, 404)              # sin Wicker
+            rag.ENABLED, access.CONFIGURED = True, False
+            self.assertEqual(post(token()).status_code, 404)              # Access sin configurar
+            access.CONFIGURED, access.TEAM, access.AUD = True, "equipo.example", "aud-1"
+            access.EMAILS, access._jwks = {"remi@example.org"}, Jwks()
+            rag.ask = lambda q: {"answer": "ok", "citations": [], "not_found": False}
+            self.assertEqual(post().status_code, 403)                     # sin cabecera
+            self.assertEqual(post("inventada").status_code, 403)          # cabecera falsa
+            self.assertEqual(post(token(signer=other)).status_code, 403)  # otra firma
+            self.assertEqual(post(token(aud="otra-app")).status_code, 403)
+            self.assertEqual(post(token(iss="https://otro.example")).status_code, 403)
+            self.assertEqual(post(token(exp=-60)).status_code, 403)       # vencido
+            self.assertEqual(post(token(email="alguien@example.org")).status_code, 403)
+            r = post(token(email="Remi@Example.org"))
+            self.assertEqual((r.status_code, r.json()["answer"]), (200, "ok"))
+            self.assertEqual(self.client.post("/ask", json={"question": "x"}, headers={
+                "Cf-Access-Jwt-Assertion": token()}).status_code, 422)
+            main._asked.clear()
+            limit, main.ASK_PER_HOUR = main.ASK_PER_HOUR, 2
+            try:
+                self.assertEqual([post(token()).status_code for _ in range(3)], [200, 200, 429])
+            finally:
+                main.ASK_PER_HOUR = limit
+                main._asked.clear()
+        finally:
+            (rag.ENABLED, main.PROD, rag.ask, access.CONFIGURED, access.TEAM, access.AUD,
+             access.EMAILS, access._jwks) = saved
 
     def test_interactions_cap_per_group(self):
         from app import queries

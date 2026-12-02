@@ -238,10 +238,14 @@ def species_detail(key):
                s.commonNames AS common_names, s.commonNamesLanguages AS common_names_languages,
                s.habit AS habit, s.conservation_overall AS conservation_overall,
                s.conservation_overall_code AS conservation_overall_code,
-               CASE WHEN s.ncbiTaxonID IS NULL THEN null
+               CASE WHEN s.ncbiTaxonID IS NULL AND s.karyotypeAccession IS NULL THEN null
                     ELSE {ncbi: s.ncbiTaxonID, genome_size: s.genomeSize,
                           chromosome_number: s.chromosomeNumber, haploid_number: s.haploidNumber,
-                          assembly_level: s.assemblyLevel, assembly_span: s.assemblySpan} END
+                          assembly_level: s.assemblyLevel, assembly_span: s.assemblySpan,
+                          karyotype: CASE WHEN s.karyotypeAccession IS NULL THEN null
+                                     ELSE {accession: s.karyotypeAccession,
+                                           names: s.karyotypeNames,
+                                           lengths: s.karyotypeLengths} END} END
                    AS genome,
                COLLECT { MATCH (s)-[:HAS_DESCRIPTION]->(d)
                          RETURN d {.text, .lang, .type, source: d.source_name, url: d.source_url} }

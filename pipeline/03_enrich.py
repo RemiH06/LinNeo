@@ -62,6 +62,15 @@ GOAT = f"""(
 )"""
 
 
+# NCBI Datasets (fetchers/ncbi_karyotype_fetcher.py): largo de cada cromosoma del ensamblado
+# de referencia, misma llave y ruta que GoaT.
+KARYOTYPES = f"""(
+    SELECT ncbi || '|' || name AS species_key, *
+    FROM read_csv('{(DATA / 'ncbi' / 'karyotypes.csv').as_posix()}', header=true,
+                  all_varchar=true, delim=',', quote='"', escape='"')
+)"""
+
+
 # route: wiki_url (título en source_url), wiki_name (título = nombre de la llave),
 # wikidata (item), name (nombre de la llave vieja de GBIF, con contexto de reino),
 # sciname (la llave es el nombre científico), name_kingdom (la llave es "nombre|reino"),
@@ -84,6 +93,7 @@ SOURCES = [
     ("wcvp", WCVP, "sciname", "Plantae"),
     ("globi_names", GLOBI_NAMES, "name_kingdom", None),
     ("goat", GOAT, "ncbi", None),
+    ("karyotypes", KARYOTYPES, "ncbi", None),
 ]
 
 
