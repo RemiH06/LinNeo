@@ -155,6 +155,13 @@ def texts(con):
                      'HAS_DESCRIPTION' AS ":TYPE" FROM d""", f"rel_description_{name}")
 
 
+# URL directa de Commons a partir de una de Special:FilePath (ver media()).
+_FP_NAME = "replace(url_decode(regexp_extract({col}, 'Special:FilePath/([^?#]+)', 1)), ' ', '_')"
+_FP_CANON = f"(upper(left({_FP_NAME}, 1)) || substr({_FP_NAME}, 2))"
+COMMONS_DIRECT = ("('https://upload.wikimedia.org/wikipedia/commons/' || left(md5(" + _FP_CANON + "), 1) || '/' "
+                  "|| left(md5(" + _FP_CANON + "), 2) || '/' || url_encode(" + _FP_CANON + "))")
+
+
 def media(con):
     # Un CSV de xeno-canto anterior a 7.2 no trae crédito ni sonograma: van en NULL y el
     # reproductor muestra barra simple y "Autor en la fuente" hasta re-correr el fetcher.
@@ -179,6 +186,13 @@ def media(con):
                    preview, duration)
                 QUALIFY row_number() OVER (PARTITION BY taxonID, url ORDER BY source_name) = 1
             )
+        """)
+        # Special:FilePath (así llegan varias imágenes del backbone) a la URL directa de Commons:
+        # la ruta es el MD5 del nombre canónico (guiones bajos, primera letra mayúscula). Así
+        # pasan por la caché de miniaturas de Bakery (ops/miniaturas.conf) como las demás.
+        con.execute(f"""
+            UPDATE m SET url = {COMMONS_DIRECT.format(col='url')}
+            WHERE url SIMILAR TO 'https?://commons\.wikimedia\.org/wiki/Special:FilePath/.+'
         """)
         con.execute("INSERT INTO content SELECT DISTINCT taxonID, media_type FROM m")
         copy(con, """SELECT id AS ":ID(Media)", url, media_type, title, creator, license,
