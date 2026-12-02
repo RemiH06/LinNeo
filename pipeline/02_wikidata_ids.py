@@ -1,4 +1,5 @@
-"""Etapa 2: baja de Wikidata el puente de IDs item <-> GBIF (P846) y sus artículos.
+"""Etapa 2: baja de Wikidata el puente de IDs item <-> GBIF (P846), sus artículos y el
+puente GBIF <-> NCBI (P685) para la genómica de GoaT (S8).
 
 Es lo que permite casar por ID: un artículo de Wikipedia lleva a su item y el
 item al taxonID, sin pasar por el nombre.
@@ -7,7 +8,8 @@ Son consultas separadas porque con OPTIONAL el servidor corta a medio resultado
 y aun así responde 200: el aviso llega como última línea del TSV. Por eso cada
 respuesta se valida antes de publicarla.
 
-    python pipeline/02_wikidata_ids.py
+    python pipeline/02_wikidata_ids.py                  # todo
+    python pipeline/02_wikidata_ids.py gbif_ncbi.tsv    # solo los archivos nombrados
 """
 import http.client
 import json
@@ -32,6 +34,7 @@ QUERIES = {
     "gbif_ids.tsv": "SELECT ?item ?gbif WHERE { ?item wdt:P846 ?gbif }",
     "gbif_en.tsv": SITELINK.format(lang="en"),
     "gbif_es.tsv": SITELINK.format(lang="es"),
+    "gbif_ncbi.tsv": "SELECT ?gbif ?ncbi WHERE { ?item wdt:P846 ?gbif ; wdt:P685 ?ncbi }",
 }
 COUNT = "SELECT (COUNT(*) AS ?n) WHERE { ?item wdt:P846 ?gbif }"
 ATTEMPTS = 4
@@ -65,8 +68,11 @@ def main():
     with post(COUNT, "application/sparql-results+json") as response:
         expected = int(json.load(response)["results"]["bindings"][0]["n"]["value"])
 
+    wanted = sys.argv[1:] or list(QUERIES)
+    if unknown := set(wanted) - set(QUERIES):
+        sys.exit(f"no conozco {sorted(unknown)}; hay {list(QUERIES)}")
     downloads = {}
-    for name, query in QUERIES.items():
+    for name, query in ((n, QUERIES[n]) for n in wanted):
         # El servidor a veces corta la respuesta a la mitad; se reintenta completa.
         for attempt in range(1, ATTEMPTS + 1):
             try:

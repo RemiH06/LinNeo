@@ -15,7 +15,7 @@ import duckdb
 
 import aggregates
 import gbif_extras as gbif
-from config import ENRICHED, IMPORT_DIR, REPO, TAXA, SYNONYMS
+from config import DATA, ENRICHED, IMPORT_DIR, REPO, TAXA, SYNONYMS
 
 # neo4j-admin parte las listas (y las etiquetas) por este carácter; uno que
 # ningún nombre trae. El import se corre con --array-delimiter=U+001F.
@@ -31,9 +31,9 @@ OWN = "(TRY_CAST(source_key AS BIGINT) = taxonID)"
 
 def copy(con, sql, name):
     path = (IMPORT_DIR / f"{name}.csv.gz").as_posix()
-    con.execute(f"COPY ({sql}) TO '{path}' (HEADER, DELIMITER ',', QUOTE '\"', ESCAPE '\"', "
-                "COMPRESSION gzip)")
-    rows = con.execute(f"SELECT count(*) FROM read_csv('{path}', all_varchar=true)").fetchone()[0]
+    # COPY regresa las filas escritas; releer el CSV falla con textos de varias líneas.
+    rows = con.execute(f"COPY ({sql}) TO '{path}' (HEADER, DELIMITER ',', QUOTE '\"', ESCAPE '\"', "
+                       "COMPRESSION gzip)").fetchone()[0]
     print(f"{name}: {rows:,}", flush=True)
 
 
@@ -86,6 +86,24 @@ def taxa(con):
         WHERE habit <> ''
         QUALIFY row_number() OVER (PARTITION BY taxonID ORDER BY {OWN} DESC, habit) = 1
     """)
+    # Genoma de GoaT (S8, RF-02): solo valores directos. Si dos taxids de NCBI caen en el
+    # mismo nodo, gana el casado por ID y luego el que trae más campos.
+    con.execute(f"""
+        CREATE TEMP TABLE genome AS
+        SELECT taxonID, split_part(source_key, '|', 1) AS ncbi,
+               TRY_CAST(genome_size AS BIGINT) AS genome_size,
+               TRY_CAST(chromosome_number AS INTEGER) AS chromosome_number,
+               TRY_CAST(haploid_number AS INTEGER) AS haploid_number,
+               nullif(assembly_level, '') AS assembly_level,
+               TRY_CAST(assembly_span AS BIGINT) AS assembly_span
+        FROM {enriched('goat')}
+        QUALIFY row_number() OVER (
+            PARTITION BY taxonID
+            ORDER BY method = 'id' DESC,
+                     (genome_size IS NOT NULL)::INT + (chromosome_number IS NOT NULL)::INT
+                     + (haploid_number IS NOT NULL)::INT + (assembly_level IS NOT NULL)::INT DESC,
+                     ncbi) = 1
+    """)
     aggregates.build(con, f"read_parquet('{TAXA.as_posix()}')", "content",
                      "(SELECT taxonID, country_key FROM distribution)",
                      "(SELECT taxonID, conservation_overall_code AS code FROM conservation)")
@@ -97,6 +115,10 @@ def taxa(con):
                array_to_string(c.languages, chr(31)) AS "commonNamesLanguages:string[]",
                lower(t.name) AS nameLower,
                k.conservation_overall, k.conservation_overall_code, h.habit,
+               g.ncbi AS ncbiTaxonID, g.genome_size AS "genomeSize:long",
+               g.chromosome_number AS "chromosomeNumber:int",
+               g.haploid_number AS "haploidNumber:int", g.assembly_level AS assemblyLevel,
+               g.assembly_span AS "assemblySpan:long",
                coalesce(a.speciesCount, 0) AS "speciesCount:long",
                coalesce(a.withImage, 0) AS "withImage:long",
                coalesce(a.withSound, 0) AS "withSound:long",
@@ -113,6 +135,7 @@ def taxa(con):
         LEFT JOIN conservation k USING (taxonID)
         LEFT JOIN habit h USING (taxonID)
         LEFT JOIN agg a USING (taxonID)
+        LEFT JOIN genome g USING (taxonID)
     """, "taxa")
     copy(con, f"""
         SELECT parentID AS ":START_ID(Taxon)", taxonID AS ":END_ID(Taxon)", 'HAS_CHILD' AS ":TYPE"
@@ -192,7 +215,7 @@ def media(con):
         # pasan por la caché de miniaturas de Bakery (ops/miniaturas.conf) como las demás.
         con.execute(f"""
             UPDATE m SET url = {COMMONS_DIRECT.format(col='url')}
-            WHERE url SIMILAR TO 'https?://commons\.wikimedia\.org/wiki/Special:FilePath/.+'
+            WHERE url SIMILAR TO 'https?://commons[.]wikimedia[.]org/wiki/Special:FilePath/.+'
         """)
         con.execute("INSERT INTO content SELECT DISTINCT taxonID, media_type FROM m")
         copy(con, """SELECT id AS ":ID(Media)", url, media_type, title, creator, license,
@@ -253,6 +276,32 @@ def geography(con):
          "rel_found_in")
 
 
+def interactions(con):
+    """Interacciones de GloBI (S8, RF-04) entre especies y géneros del árbol.
+
+    Ambos lados se casan por nombre y reino en 03_enrich (globi_names). Si varios pares de
+    GloBI caen en la misma arista (un sinónimo y su aceptado), se suman sus conteos;
+    `refs` y `datasets` quedan como cota superior (no se sabe si se repiten entre pares).
+    """
+    con.execute(f"""
+        CREATE TEMP TABLE globi_nodes AS
+        SELECT g.source_key AS key, g.taxonID
+        FROM {enriched('globi_names')} g
+        JOIN read_parquet('{TAXA.as_posix()}') t USING (taxonID)
+        WHERE t.rank IN ('species', 'genus')
+    """)
+    copy(con, f"""
+        SELECT s.taxonID AS ":START_ID(Taxon)", o.taxonID AS ":END_ID(Taxon)", p.type,
+               sum(p.records) AS "records:long", sum(p.refs) AS "refs:long",
+               sum(p.datasets) AS "datasets:long", 'globi' AS source, 'INTERACTS' AS ":TYPE"
+        FROM read_parquet('{(DATA / 'globi' / 'pairs.parquet').as_posix()}') p
+        JOIN globi_nodes s ON s.key = p.subject
+        JOIN globi_nodes o ON o.key = p.object
+        WHERE s.taxonID <> o.taxonID
+        GROUP BY s.taxonID, o.taxonID, p.type
+    """, "rel_interacts_globi")
+
+
 def main():
     IMPORT_DIR.mkdir(parents=True, exist_ok=True)
     for old in IMPORT_DIR.glob("*.csv.gz"):
@@ -264,6 +313,7 @@ def main():
     texts(con)
     media(con)
     geography(con)
+    interactions(con)
     taxa(con)
     print(f"Escrito en {IMPORT_DIR}")
 

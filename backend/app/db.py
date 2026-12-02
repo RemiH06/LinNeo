@@ -33,8 +33,8 @@ def close():
         _driver = None
 
 
-def run_query(cypher, params=None):
+def run_query(cypher, params=None, timeout=TIMEOUT):
     """Ejecuta una consulta de lectura y devuelve una lista de dicts."""
     with _driver.session(database=DATABASE, default_access_mode=READ_ACCESS) as session:
-        result = session.run(Query(cypher, timeout=TIMEOUT), params or {})
+        result = session.run(Query(cypher, timeout=timeout), params or {})
         return [record.data() for record in result]

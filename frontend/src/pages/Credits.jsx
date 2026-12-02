@@ -35,6 +35,20 @@ const DATA = [
     cite: 'Brummitt, R. K. (2001). World Geographical Scheme for Recording Plant Distributions, 2.ª ed. Hunt Institute for Botanical Documentation.',
   },
   {
+    name: 'Global Biotic Interactions (GloBI)',
+    what: 'Las interacciones entre especies: qué come cada una, quién la poliniza, sus parásitos y hospederos. GloBI las reúne de cientos de estudios y colecciones.',
+    license: 'CC0',
+    cite: 'Poelen, J. H., Simons, J. D. y Mungall, C. J. (2014). Global Biotic Interactions: an open infrastructure to share and analyze species-interaction datasets. Ecological Informatics 24, 148-159. Productos de datos interpretados, versión 0.11 (10 de septiembre de 2026).',
+    doi: '10.5281/zenodo.22691479',
+  },
+  {
+    name: 'Genomes on a Tree (GoaT)',
+    what: 'Tamaño del genoma, número de cromosomas y ensamblados; solo las medidas directas de cada especie, no las estimadas.',
+    license: 'Datos abiertos (de NCBI, ENA y bases de cariotipos citadas por GoaT)',
+    cite: 'Challis, R., Kumar, S., Sotero-Caio, C., Brown, M. y Blaxter, M. (2023). Genomes on a Tree (GoaT): A versatile, scalable search engine for genomic and sequencing project metadata across the eukaryotic tree of life. Wellcome Open Research 8, 24.',
+    doi: '10.12688/wellcomeopenres.18658.1',
+  },
+  {
     name: 'Plants of the World Online (POWO)',
     what: 'El hábito de crecimiento de las plantas (árbol, hierba, trepadora…).',
     license: 'Términos de uso de Kew',
@@ -49,7 +63,7 @@ const DATA = [
   },
   {
     name: 'Wikidata',
-    what: 'El puente entre GBIF y Wikipedia y muchos nombres comunes.',
+    what: 'El puente entre GBIF y Wikipedia, el que lleva a NCBI para la genómica y muchos nombres comunes.',
     license: 'CC0',
     url: 'https://www.wikidata.org/',
   },

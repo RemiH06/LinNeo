@@ -33,7 +33,8 @@ function taxonMeta(f = {}) {
   ].filter(Boolean)
 }
 
-export default function TaxonCard({ child, current = false }) {
+// `note` reemplaza conteos y contenido (p. ej., registros de una interacción).
+export default function TaxonCard({ child, current = false, note }) {
   const rank = child.rank || 'species'
   const sp = rank === 'species'
   const f = child.flags || {}
@@ -52,8 +53,9 @@ export default function TaxonCard({ child, current = false }) {
         ? <span className="taxon-name" aria-current="page">{child.name}</span>
         : <Link className="taxon-name" to={hrefOf(child)}>{child.name}</Link>}
       {common && <p className="tcard-common">{common}</p>}
-      {!sp && <p className="tcard-count">{f.species ? plural(f.species, 'especie', 'especies') : 'sin especies'}</p>}
-      {meta.length > 0 && <p className="tcard-meta">{meta.join(' · ')}</p>}
+      {note && <p className="tcard-meta">{note}</p>}
+      {!note && !sp && <p className="tcard-count">{f.species ? plural(f.species, 'especie', 'especies') : 'sin especies'}</p>}
+      {!note && meta.length > 0 && <p className="tcard-meta">{meta.join(' · ')}</p>}
     </li>
   )
 }

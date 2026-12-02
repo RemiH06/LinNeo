@@ -238,6 +238,11 @@ def species_detail(key):
                s.commonNames AS common_names, s.commonNamesLanguages AS common_names_languages,
                s.habit AS habit, s.conservation_overall AS conservation_overall,
                s.conservation_overall_code AS conservation_overall_code,
+               CASE WHEN s.ncbiTaxonID IS NULL THEN null
+                    ELSE {ncbi: s.ncbiTaxonID, genome_size: s.genomeSize,
+                          chromosome_number: s.chromosomeNumber, haploid_number: s.haploidNumber,
+                          assembly_level: s.assemblyLevel, assembly_span: s.assemblySpan} END
+                   AS genome,
                COLLECT { MATCH (s)-[:HAS_DESCRIPTION]->(d)
                          RETURN d {.text, .lang, .type, source: d.source_name, url: d.source_url} }
                    AS descriptions,
@@ -258,7 +263,42 @@ def species_detail(key):
     row = rows[0]
     row["lineage"] = lineage(key)
     row["relatives"] = relatives(key)
+    row["interactions"] = interactions(key)
     return row
+
+
+# Orden de los grupos en la ficha: lo trófico primero.
+INTERACTION_ORDER = ("eats", "pollinates", "visitsFlowersOf", "dispersesSeedsOf", "parasiteOf",
+                     "pathogenOf", "vectorOf", "hasHost", "mycorrhizaOf", "epiphyteOf",
+                     "mutualistOf", "symbiontOf")
+
+
+def interactions(key, per_group=24):
+    """Interacciones de un taxón (S8, RF-05) agrupadas por tipo y dirección.
+
+    `out` = el taxón es el sujeto ("come a"); si no, el objeto ("lo come"). Cada grupo trae
+    su total y a lo más `per_group` taxones, de más a menos registros: la abeja melífera
+    tiene miles y la ficha no los necesita todos.
+    """
+    rows = _run(f"""
+        MATCH (s:Taxon {{taxonID: $key}})-[r:INTERACTS]-(o:Taxon)
+        WITH r.type AS type, startNode(r) = s AS out, r, o ORDER BY r.records DESC, o.name
+        WITH type, out, count(*) AS total, collect({{o: o, r: r}})[0..$lim] AS top
+        UNWIND top AS t
+        WITH type, out, total, t.o AS o, t.r AS r
+        RETURN type, out, total,
+               collect({{key: o.taxonID, name: o.name, rank: o.rank,
+                        common_names: o.commonNames, langs: o.commonNamesLanguages,
+                        image: {_f(FIRST_IMAGE, 'o')}, records: r.records, refs: r.refs,
+                        source: r.source}}) AS items
+    """, key=key, lim=per_group)
+    order = {t: i for i, t in enumerate(INTERACTION_ORDER)}
+    rows.sort(key=lambda g: (order.get(g["type"], len(order)), not g["out"]))
+    for g in rows:
+        g["items"].sort(key=lambda x: (-(x["records"] or 0), x["name"]))
+        for x in g["items"]:
+            x["common_names"] = _by_language(x["common_names"], x.pop("langs"))
+    return rows
 
 
 def lineage(key):
@@ -679,6 +719,15 @@ def _country_node(code, offset, limit, kingdom):
             "by_kingdom": by_kingdom, "children": [r["sp"] for r in species],
             "child_rank": "species", "offset": offset, "kingdom": kingdom,
             "children_total": sum(k["n"] for k in by_kingdom if kingdom in (None, k["kingdom"]))}
+
+
+def warm_page_cache():
+    """Lee lo que recorren las láminas de país (FOUND_IN y sus especies) para subirlo al page
+    cache de Neo4j. Tras reiniciar Pixilate, la primera de México rebasaba el tope de 15 s
+    (503) hasta que se calentaba sola; ops/restore.sh hace lo mismo tras restaurar.
+    """
+    run_query("MATCH (s:Species)-[f:FOUND_IN]->(:Country) RETURN count(s.kingdom) + sum(f.records)",
+              timeout=600)
 
 
 def stats():

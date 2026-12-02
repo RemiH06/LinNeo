@@ -9,6 +9,7 @@ import MarginMap from '../components/MarginMap'
 import ImageLightbox from '../components/ImageLightbox'
 import LoadingSpinner from '../components/LoadingSpinner'
 import KinGraph from '../components/KinGraph'
+import Interactions from '../components/Interactions'
 import SoundPlayer from '../components/SoundPlayer'
 import TaxonCard, { RANK_ES } from '../components/TaxonCard'
 import { useSetKingdom } from '../theme/KingdomContext'
@@ -91,6 +92,30 @@ function countryItem(d) {
       {source && <span> · {source}</span>}
       {STATUS_ES[d.status] && <span> · {STATUS_ES[d.status]}</span>}
     </li>
+  )
+}
+
+// Genoma (S8, RF-03): solo valores directos de GoaT (los estimados por ancestros no llegan).
+const ASSEMBLY_ES = { 'Complete Genome': 'genoma completo', Chromosome: 'cromosomas', Scaffold: 'andamios', Contig: 'contigs' }
+const bases = (n) => (n >= 1e9 ? `${(n / 1e9).toLocaleString('es-MX', { maximumFractionDigits: 2 })} Gb`
+  : `${(n / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} Mb`)
+function Genome({ g }) {
+  const rows = [
+    g.genome_size && ['Tamaño del genoma', bases(g.genome_size)],
+    g.chromosome_number && ['Cromosomas (2n)', g.chromosome_number],
+    g.haploid_number && ['Número haploide (n)', g.haploid_number],
+    g.assembly_level && ['Mejor ensamblado', `${ASSEMBLY_ES[g.assembly_level] || g.assembly_level}${g.assembly_span ? `, ${bases(g.assembly_span)}` : ''}`],
+  ].filter(Boolean)
+  if (!rows.length) return null
+  return (
+    <>
+      <h2 className="folio-h2">Genoma</h2>
+      <dl className="margin-stats">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <p className="margin-note">
+        Medidas directas de <a href="https://goat.genomehubs.org/" target="_blank" rel="noreferrer">GoaT</a>
+        {g.assembly_level && <>; <a href={`https://www.ncbi.nlm.nih.gov/datasets/genome/?taxon=${g.ncbi}`} target="_blank" rel="noreferrer">ensamblados en NCBI</a></>}.
+      </p>
+    </>
   )
 }
 
@@ -252,6 +277,8 @@ export default function SpeciesDetail({ speciesKey }) {
             <div><dt>Textos</dt><dd>{data.descriptions.filter((d) => d.type !== 'reference').length}</dd></div>
           </dl>
 
+          {data.genome && <Genome g={data.genome} />}
+
           {sounds.length > 0 && (
             <>
               <h2 className="folio-h2">Sonidos</h2>
@@ -299,6 +326,8 @@ export default function SpeciesDetail({ speciesKey }) {
 
         </aside>
       </div>
+
+      {data.interactions?.length > 0 && <Interactions groups={data.interactions} />}
 
       {rel.parent && <Kinship species={data} rel={rel} card={{
         key: data.key, name: data.name, rank: 'species', conservation: iucn, common_names: namesEs,

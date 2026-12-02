@@ -54,6 +54,25 @@ def main():
         "ningún FOUND_IN sin registros": ("MATCH ()-[f:FOUND_IN]->() WHERE NOT f.records > 0 "
                                           "RETURN count(f)", 0),
     })
+    # S8: interacciones de GloBI y genoma de GoaT. Abeja 1341976, humano 2436436,
+    # Arabidopsis 3052436 (taxonID del backbone).
+    interacts = duckdb.sql(
+        f"SELECT count(*) FROM read_csv('{(IMPORT_DIR / 'rel_interacts_globi.csv.gz').as_posix()}')"
+    ).fetchall()[0][0]
+    checks.update({
+        "INTERACTS": ("MATCH ()-[r:INTERACTS]->() RETURN count(r)", interacts),
+        "jaguar come a alguna especie": (
+            "MATCH (:Taxon {taxonID: 5219426})-[:INTERACTS {type: 'eats'}]->(:Species) "
+            "RETURN count(*) > 0", True),
+        "abeja poliniza alguna planta": (
+            "MATCH (:Taxon {taxonID: 1341976})-[:INTERACTS {type: 'pollinates'}]->(p) "
+            "WHERE p.kingdom = 'Plantae' RETURN count(*) > 0", True),
+        "ninguna interacción consigo misma": (
+            "MATCH (t)-[r:INTERACTS]->(t) RETURN count(r)", 0),
+        "humano 2n = 46": ("MATCH (t:Taxon {taxonID: 2436436}) RETURN t.chromosomeNumber", 46),
+        "Arabidopsis 2n = 10": ("MATCH (t:Taxon {taxonID: 3052436}) RETURN t.chromosomeNumber", 10),
+        "jaguar 2n = 38": ("MATCH (t:Taxon {taxonID: 5219426}) RETURN t.chromosomeNumber", 38),
+    })
     # Los conteos precalculados de Biota cubren todas las especies (aggregates.py).
     checks["speciesCount de Biota"] = ("MATCH (b:Biota) RETURN b.speciesCount",
                                        expected["species"])
@@ -66,7 +85,7 @@ def main():
         for label, (query, want) in checks.items():
             got = driver.execute_query(query).records[0][0]
             status = "OK" if got == want else "FALLA"
-            print(f"{status:5} {label}: {got:,} (esperado {want:,})", flush=True)
+            print(f"{status:5} {label}: {got!s} (esperado {want!s})", flush=True)
             if got != want:
                 failures.append(label)
         for label in ("Description", "Media", "Country", "Continent"):

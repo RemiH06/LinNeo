@@ -12,6 +12,7 @@ import ipaddress
 import math
 import os
 import re
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -24,7 +25,7 @@ from neo4j.exceptions import DriverError, Neo4jError
 
 from . import db, queries, share
 
-API_VERSION = "2.10.0"
+API_VERSION = "2.11.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]
@@ -54,11 +55,23 @@ Key = Annotated[int, Path(ge=-(2**63), lt=2**63)]
 Offset = Annotated[int, Query(ge=0, le=MAX_OFFSET)]
 
 
+def _warm():
+    t0 = time.monotonic()
+    try:
+        queries.warm_page_cache()
+        print(f"page cache caliente en {time.monotonic() - t0:.0f} s", flush=True)
+    except Exception as e:  # noqa: BLE001  (calentar es una optimización: nunca tumba la API)
+        print(f"no se pudo calentar el page cache: {e}", flush=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.connect()
     # La data solo cambia con un import y el formato con una versión de la API.
     app.state.etag = f'"{queries.data_version()}-{API_VERSION}"'
+    if PROD:
+        # En un hilo aparte: la API ya atiende (y el healthcheck pasa) mientras calienta.
+        threading.Thread(target=_warm, daemon=True).start()
     yield
     db.close()
 

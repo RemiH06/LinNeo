@@ -43,9 +43,29 @@ WCVP = f"""(
 )"""
 
 
+# GloBI (fetchers/globi_fetcher.py): los nombres "nombre|reino" de ambos lados de las
+# interacciones; 04_export une los pares con lo casado aquí.
+GLOBI_NAMES = f"""(
+    SELECT DISTINCT unnest([subject, object]) AS species_key
+    FROM read_parquet('{(DATA / 'globi' / 'pairs.parquet').as_posix()}')
+)"""
+
+
+# GoaT (fetchers/goat_fetcher.py): genoma por especie con llave "taxid de NCBI|nombre". Se casa
+# por Wikidata (P685 -> P846) y, si no, por nombre (sin reino: GoaT no lo da, así que el
+# nombre debe ser único en el árbol).
+GOAT = f"""(
+    SELECT ncbi || '|' || name AS species_key, *
+    -- Comillas explícitas: las primeras miles de filas no traen y DuckDB no las detecta.
+    FROM read_csv('{(DATA / 'goat' / 'genomes.csv').as_posix()}', header=true, all_varchar=true,
+                  delim=',', quote='"', escape='"')
+)"""
+
+
 # route: wiki_url (título en source_url), wiki_name (título = nombre de la llave),
 # wikidata (item), name (nombre de la llave vieja de GBIF, con contexto de reino),
 # sciname (la llave es el nombre científico), name_kingdom (la llave es "nombre|reino"),
+# ncbi (la llave es "taxid de NCBI|nombre"),
 # id (la llave ya es de GBIF).
 SOURCES = [
     ("wikipedia", csv("descriptions/wikipedia_descriptions.csv"), "wiki_url", None),
@@ -62,6 +82,8 @@ SOURCES = [
     ("conservation", gbif.CONSERVATION, "id", None),
     ("occurrences", gbif.OCCURRENCES, "name_kingdom", None),
     ("wcvp", WCVP, "sciname", "Plantae"),
+    ("globi_names", GLOBI_NAMES, "name_kingdom", None),
+    ("goat", GOAT, "ncbi", None),
 ]
 
 
@@ -74,6 +96,12 @@ def load_wikidata(con):
         SELECT {item} AS item, {gbif} AS gbif
         FROM read_csv('{(WIKIDATA_DIR / "gbif_ids.tsv").as_posix()}', delim='\t', header=true,
                       quote='', escape='', names=['item', 'gbif'], all_varchar=true)
+    """)
+    con.execute(f"""
+        CREATE TEMP TABLE wd_ncbi AS
+        SELECT DISTINCT trim(ncbi, '"') AS ncbi, {gbif} AS gbif
+        FROM read_csv('{(WIKIDATA_DIR / "gbif_ncbi.tsv").as_posix()}', delim='\t', header=true,
+                      quote='', escape='', names=['gbif', 'ncbi'], all_varchar=true)
     """)
     con.execute("CREATE TEMP TABLE wd_title(lang VARCHAR, title VARCHAR, gbif BIGINT)")
     for lang in ("en", "es"):
@@ -99,7 +127,8 @@ def build_queries(con, source, route, kingdom):
                {", src.lang, src.source_url" if route == "wiki_url" else ""}
                {", src.wikidata_id" if route == "wikidata" else ""}
                FROM {source} src"""
-    context = ("split_part(s.qkey, '|', 2)" if route == "name_kingdom"
+    # Reino vacío (GloBI sin reino reconocido) = sin contexto: casa solo si el nombre es único.
+    context = ("nullif(split_part(s.qkey, '|', 2), '')" if route == "name_kingdom"
                else f"'{kingdom}'" if kingdom else "NULL")
     gbif = {
         "wiki_url": ("w.gbif", """LEFT JOIN wd_title w ON w.lang = s.lang
@@ -108,11 +137,13 @@ def build_queries(con, source, route, kingdom):
         "wikidata": ("w.gbif", "LEFT JOIN wd_gbif w ON w.item = s.wikidata_id"),
         "name": ("NULL::BIGINT", ""),
         "sciname": ("NULL::BIGINT", ""),
+        "ncbi": ("w.gbif", "LEFT JOIN wd_ncbi w ON w.ncbi = split_part(s.qkey, '|', 1)"),
         "name_kingdom": ("NULL::BIGINT", ""),
         "id": ("s.k", ""),
     }[route]
     name = {"id": "NULL::VARCHAR", "sciname": "s.qkey",
-            "name_kingdom": "split_part(s.qkey, '|', 1)"}.get(route, "b.name")
+            "name_kingdom": "split_part(s.qkey, '|', 1)",
+            "ncbi": "split_part(s.qkey, '|', 2)"}.get(route, "b.name")
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE q AS
         SELECT s.qkey, {gbif[0]} AS gbif, {name} AS name, {context}::VARCHAR AS kingdom

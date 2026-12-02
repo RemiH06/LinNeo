@@ -66,6 +66,11 @@ SPECIES = {
             "images": 0, "sounds": 0, "texts": ["description"], "countries": {"FR": 3}},
 }
 CONTINENT = {"MX": "North America", "BR": "South America", "KE": "Africa", "FR": "Europe"}
+# (sujeto, tipo, objeto, registros), como las escribe 04_export (una dirección por tipo).
+INTERACTIONS = [
+    (ONCA, "eats", MINOR, 2), (ONCA, "eats", 50, 9), (LEO, "eats", ONCA, 1),
+    (MINOR, "pollinates", ROBUR, 4),
+]
 
 
 def species_under(key):
@@ -113,6 +118,9 @@ def load_fixture(driver):
         props = {"taxonID": key, "name": name, "nameLower": name.lower(), "rank": rank,
                  "kingdom": kingdom, "scientific_name": name, **aggregates(key)}
         sp = SPECIES.get(key)
+        if key == ONCA:   # GoaT: sin tamaño de genoma directo (solo estimado, se descarta)
+            props.update(ncbiTaxonID="9690", chromosomeNumber=38, haploidNumber=19,
+                         assemblyLevel="Chromosome", assemblySpan=2487960463)
         if sp:
             props.update(commonNames=sp["commonNames"],
                          commonNamesLanguages=sp["commonNamesLanguages"],
@@ -145,6 +153,11 @@ def load_fixture(driver):
                 CREATE (s)-[:FOUND_IN {records: $n, observations: $n, specimens: 0,
                                        inaturalist: $n / 2, ebird: 0, status: ''}]->(c)""",
                 k=key, code=code, n=n)
+    for subject, type_, obj, records in INTERACTIONS:
+        driver.execute_query("""MATCH (a:Taxon {taxonID: $a}), (b:Taxon {taxonID: $b})
+            CREATE (a)-[:INTERACTS {type: $t, records: $n, refs: 1, datasets: 1,
+                                    source: 'globi'}]->(b)""",
+            a=subject, b=obj, t=type_, n=records)
     # Lo que 04_export precalcula en cada país: especies por reino, de más a menos.
     driver.execute_query("""MATCH (co:Country)
         OPTIONAL MATCH (s:Species)-[:FOUND_IN]->(co)
@@ -204,6 +217,30 @@ class ApiTest(unittest.TestCase):
         self.assertEqual((rel["siblings_total"], rel["parent_siblings_total"], rel["parent_siblings"]),
                          (1, 0, []))
         self.assertEqual(rel["parent"]["flags"]["species"], 2)
+
+    def test_species_interactions(self):
+        groups = self.get(f"/species/{ONCA}")["interactions"]
+        # Por tipo y dirección: lo que come (de más a menos registros) y luego quién lo come.
+        self.assertEqual([(g["type"], g["out"], g["total"], [x["key"] for x in g["items"]])
+                          for g in groups],
+                         [("eats", True, 2, [50, MINOR]), ("eats", False, 1, [LEO])])
+        leo = groups[1]["items"][0]
+        self.assertEqual((leo["rank"], leo["common_names"], leo["image"], leo["source"]),
+                         ("species", ["león", "lion"], f"https://img/{LEO}/0.jpg", "globi"))
+        self.assertEqual(self.get(f"/species/{LEO}")["interactions"][0]["items"][0]["key"], ONCA)
+        self.assertEqual(self.get(f"/species/{ROBUR}")["interactions"][0]["type"], "pollinates")
+
+    def test_species_genome(self):
+        g = self.get(f"/species/{ONCA}")["genome"]
+        self.assertEqual((g["ncbi"], g["chromosome_number"], g["haploid_number"], g["genome_size"]),
+                         ("9690", 38, 19, None))
+        self.assertIsNone(self.get(f"/species/{LEO}")["genome"])
+
+    def test_interactions_cap_per_group(self):
+        from app import queries
+        groups = queries.interactions(ONCA, per_group=1)
+        self.assertEqual([(g["total"], len(g["items"])) for g in groups], [(2, 1), (1, 1)])
+        self.assertEqual(groups[0]["items"][0]["key"], 50)   # el de más registros
 
     def test_key_out_of_int64(self):
         self.get("/species/99999999999999999999", status=422)  # antes, 500 del driver
