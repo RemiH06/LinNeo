@@ -80,6 +80,9 @@ INVERTED = {"globalbioticinteractions/bmpo"}
 # nematodos). Un cordado no parasita ni enferma a algo que no es cordado: esas se voltean.
 # Ave sobre ave (parásitos de nidada como el tordo) queda como viene.
 CHORDATE_FLIP = ("parasiteOf", "pathogenOf")
+# Un objeto sin filo en GloBI solo se voltea si su reino deja claro que no es vertebrado; sin
+# filo ni reino se deja como viene (un ave hospedera sin filo no debe volverse "parásita").
+NOT_VERTEBRATE = ("Viruses", "Bacteria", "Archaea", "Fungi", "Protozoa", "Chromista", "Plantae")
 
 
 def download(name):
@@ -134,7 +137,8 @@ def summarize():
                        t.flip <> (v.dataset IS NOT NULL
                                   OR (t.type IN {CHORDATE_FLIP}
                                       AND i.sourceTaxonPhylumName = 'Chordata'
-                                      AND coalesce(i.targetTaxonPhylumName, '') <> 'Chordata'))
+                                      AND (i.targetTaxonPhylumName <> 'Chordata'
+                                           OR k_target.kingdom IN {NOT_VERTEBRATE})))
                            AS flip,
                        coalesce(nullif(i.referenceDoi, ''), nullif(i.referenceCitation, '')) AS ref,
                        i.sourceNamespace AS dataset

@@ -72,6 +72,14 @@ def main():
         "humano 2n = 46": ("MATCH (t:Taxon {taxonID: 2436436}) RETURN t.chromosomeNumber", 46),
         "Arabidopsis 2n = 10": ("MATCH (t:Taxon {taxonID: 3052436}) RETURN t.chromosomeNumber", 10),
         "jaguar 2n = 38": ("MATCH (t:Taxon {taxonID: 5219426}) RETURN t.chromosomeNumber", 38),
+        "cariotipo humano: 22 autosomas, X y Y": (
+            "MATCH (t:Taxon {taxonID: 2436436}) RETURN size(t.karyotypeNames)", 24),
+        "ningún vertebrado parásito de un microbio, hongo o planta": (
+            "MATCH (a:Taxon)-[r:INTERACTS]->(b:Taxon) WHERE r.type IN ['parasiteOf', 'pathogenOf'] "
+            "AND EXISTS { (a)<-[:HAS_CHILD*]-(:Phylum {name: 'Chordata'}) } "
+            "AND NOT EXISTS { (b)<-[:HAS_CHILD*]-(:Phylum {name: 'Chordata'}) } "
+            "AND b.kingdom IN ['Viruses', 'Bacteria', 'Archaea', 'Fungi', 'Protozoa', 'Chromista', "
+            "'Plantae'] RETURN count(r)", 0),
     })
     # Los conteos precalculados de Biota cubren todas las especies (aggregates.py).
     checks["speciesCount de Biota"] = ("MATCH (b:Biota) RETURN b.speciesCount",

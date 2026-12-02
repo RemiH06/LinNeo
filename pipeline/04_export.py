@@ -302,6 +302,18 @@ def interactions(con):
         JOIN read_parquet('{TAXA.as_posix()}') t USING (taxonID)
         WHERE t.rank IN ('species', 'genus')
     """)
+    # Un vertebrado no parasita ni enferma a un microbio, hongo o planta. El fetcher voltea las
+    # filas al revés que GloBI deja reconocer por su filo; las que llegan sin filo (tejón
+    # "pathogenOf" E. coli, un gobio "pathogenOf" la cebolla) no tienen dirección segura: fuera.
+    con.execute(f"""
+        CREATE TEMP TABLE chordata AS
+        WITH RECURSIVE c(taxonID) AS (
+            SELECT taxonID FROM read_parquet('{TAXA.as_posix()}')
+            WHERE rank = 'phylum' AND name = 'Chordata'
+            UNION ALL
+            SELECT t.taxonID FROM read_parquet('{TAXA.as_posix()}') t JOIN c ON t.parentID = c.taxonID
+        ) SELECT taxonID FROM c
+    """)
     copy(con, f"""
         SELECT s.taxonID AS ":START_ID(Taxon)", o.taxonID AS ":END_ID(Taxon)", p.type,
                sum(p.records) AS "records:long", sum(p.refs) AS "refs:long",
@@ -310,6 +322,12 @@ def interactions(con):
         JOIN globi_nodes s ON s.key = p.subject
         JOIN globi_nodes o ON o.key = p.object
         WHERE s.taxonID <> o.taxonID
+          AND NOT (p.type IN ('parasiteOf', 'pathogenOf')
+                   AND s.taxonID IN (SELECT taxonID FROM chordata)
+                   AND o.taxonID NOT IN (SELECT taxonID FROM chordata)
+                   AND o.taxonID IN (SELECT taxonID FROM read_parquet('{TAXA.as_posix()}')
+                                     WHERE kingdom IN ('Viruses', 'Bacteria', 'Archaea', 'Fungi',
+                                                       'Protozoa', 'Chromista', 'Plantae')))
         GROUP BY s.taxonID, o.taxonID, p.type
     """, "rel_interacts_globi")
 
