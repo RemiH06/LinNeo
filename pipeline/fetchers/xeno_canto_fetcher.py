@@ -110,14 +110,16 @@ class XenoCantoFetcher:
         self.progress_path.write_text(json.dumps(progress), encoding="utf-8")
 
     def load_seen_species(self) -> Set[int]:
-        """species_key ya guardados (del CSV), para no duplicar."""
+        """species_key ya guardados (del CSV), para no duplicar.
+
+        Un apagón a media escritura deja bytes nulos en el archivo (pasó el 2026-12-01): esos
+        renglones se saltan en vez de tirar la lectura entera, que dejaba `seen` vacío.
+        """
         if not self.csv_path.exists():
             return set()
-        try:
-            df = pd.read_csv(self.csv_path, usecols=['species_key'])
-            return set(df['species_key'].astype(int).tolist())
-        except Exception:
-            return set()
+        with open(self.csv_path, encoding="utf-8", errors="replace", newline="") as f:
+            rows = csv.DictReader(line.replace("\0", "") for line in f)
+            return {int(r["species_key"]) for r in rows if (r.get("species_key") or "").isdigit()}
 
     def _ensure_csv_header(self):
         if self.csv_path.exists():
