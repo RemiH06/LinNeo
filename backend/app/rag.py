@@ -109,11 +109,14 @@ def _chat(prompt, schema, max_tokens=700):
     try:
         with urllib.request.urlopen(req, timeout=240) as r:   # puede esperar turno
             data = json.load(r)
+        return json.loads(data["choices"][0]["message"]["content"])
     except urllib.error.HTTPError as e:
         if e.code in (429, 503):
             raise Unavailable(int(e.headers.get("Retry-After", "30"))) from e
-        raise
-    return json.loads(data["choices"][0]["message"]["content"])
+        raise Unavailable(30) from e
+    # Wicker caído o lento, o una respuesta que no es el JSON pedido: 503, no 500.
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError, IndexError) as e:
+        raise Unavailable(30) from e
 
 
 def _resolve(name, scientific=""):

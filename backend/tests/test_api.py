@@ -299,6 +299,20 @@ class ApiTest(unittest.TestCase):
             (rag.ENABLED, main.PROD, rag.ask, access.CONFIGURED, access.TEAM, access.AUD,
              access.EMAILS, access._jwks) = saved
 
+    def test_ask_wicker_down_is_503(self):
+        """Wicker caído o una respuesta rota del modelo: 503 con Retry-After, nunca 500."""
+        import urllib.error
+        from app import rag
+        saved = (rag.ENABLED, main.PROD, rag.WICKER_URL)
+        try:
+            rag.ENABLED, main.PROD, rag.WICKER_URL = True, False, "http://127.0.0.1:9"  # nadie escucha
+            r = self.client.post("/ask", json={"question": "¿Qué come el jaguar?"})
+            self.assertEqual(r.status_code, 503)
+            self.assertIn("retry-after", r.headers)
+        finally:
+            rag.ENABLED, main.PROD, rag.WICKER_URL = saved
+            main._asked.clear()
+
     def test_interactions_cap_per_group(self):
         from app import queries
         groups = queries.interactions(ONCA, per_group=1)

@@ -140,7 +140,8 @@ names with the <code>standard-folding</code> analyzer (accent-insensitive); a tr
 constraint index and scans 2.6 million nodes.</p>
 
 <h2 id="api">API</h2>
-<p>Served under <code>/api</code> on the site. All routes are <code>GET</code> and return JSON unless noted.</p>
+<p>Served under <code>/api</code> on the site. All routes are <code>GET</code> and return JSON unless noted.
+Everything is public except <code>/ask</code>.</p>
 <div class="table"><table>
   <tr><th>Route</th><th>Returns</th></tr>
   <tr><td><code>/stats</code></td><td>Totals of the graph</td></tr>
@@ -155,11 +156,40 @@ constraint index and scans 2.6 million nodes.</p>
   <tr><td><code>/map/country/{code}</code></td><td>Species recorded in a country, most recorded first</td></tr>
   <tr><td><code>/filter?country=</code></td><td>Species of a country filtered by kingdom or habit</td></tr>
   <tr><td><code>/share?path=</code></td><td>HTML with Open Graph tags for link-preview bots</td></tr>
+  <tr><td><code>POST /ask</code> (private)</td><td>A free-text question answered from the graph by a local model; see below</td></tr>
 </table></div>
 <p>Responses carry an ETag built from the store creation date and the API version, so a revalidation
 answers 304 without touching Neo4j; random routes are <code>no-store</code>. Each client gets a token
 bucket (burst 120, 2 per second); expensive routes cost 4 tokens and share 4 slots. Queries time out
 after 15 seconds.</p>
+
+<h3 id="ask">Private questions (<code>/ask</code>)</h3>
+<p>The only route that runs a language model, and the only private one: the page
+<code>/preguntar</code> and <code>POST /api/ask</code> answer one allowed person. Everything the public
+sees, interactions included, is data already in the graph; nothing is generated live for them.</p>
+<ul>
+  <li><b>Access.</b> Cloudflare Access protects both paths (one-time PIN to an allowed email). The API
+    does not trust the header alone: it verifies the <code>Cf-Access-Jwt-Assertion</code> JWT (RS256
+    against the team's public keys, audience of the Access application, issuer, expiry) and checks the
+    email against <code>LINNEO_ASK_EMAILS</code>. Caddy also refuses <code>/api/ask</code> without the
+    header. With <code>LINNEO_ACCESS_TEAM</code>, <code>LINNEO_ACCESS_AUD</code> or
+    <code>LINNEO_ASK_EMAILS</code> missing, or without a Wicker key, the route answers 404. A refusal is
+    logged with its reason only, never the token or the email. 60 questions per hour per email.</li>
+  <li><b>How it answers.</b> The model never writes Cypher and never sees the graph. A first call turns the
+    question into JSON: whether it is about living things at all, the organisms named (with a proposed
+    scientific name) and the topic. Off-topic questions stop there. Each organism is resolved by an exact
+    match on that scientific name, then by the site's own search (exact or prefix only); an organism that
+    does not resolve stops the answer ("not found") without a second call. The facts come from the same
+    queries as the species page, and a second call answers only from them, citing taxon IDs. Citations
+    are checked in code against the facts that were sent; without a valid one the answer is "not found".
+    Answers are capped at 1,500 characters.</li>
+  <li><b>Model.</b> A local model on the homelab GPU through Wicker (an OpenAI-compatible gateway with per-client
+    keys and quotas), on its low-priority entrance. Busy or down: 503 with <code>Retry-After</code>.</li>
+  <li><b>Evaluation.</b> <code>backend/tests/eval_rag.py</code> runs 24 questions
+    (<code>rag_preguntas.json</code>): 19 of 20 biology questions answered with a correct citation (the miss
+    fails safe: an unknown name is reported as not found), and the 4 off-topic or prompt-injection attempts
+    refused.</li>
+</ul>
 
 <h2 id="frontend">Front end</h2>
 <ul>
