@@ -10,6 +10,7 @@ import ImageLightbox from '../components/ImageLightbox'
 import LoadingSpinner from '../components/LoadingSpinner'
 import KinGraph from '../components/KinGraph'
 import Interactions from '../components/Interactions'
+import GenomePlate from '../components/GenomePlate'
 import SoundPlayer from '../components/SoundPlayer'
 import TaxonCard, { RANK_ES } from '../components/TaxonCard'
 import { useSetKingdom } from '../theme/KingdomContext'
@@ -92,60 +93,6 @@ function countryItem(d) {
       {source && <span> · {source}</span>}
       {STATUS_ES[d.status] && <span> · {STATUS_ES[d.status]}</span>}
     </li>
-  )
-}
-
-// Genoma (S8, RF-03): solo valores directos de GoaT (los estimados por ancestros no llegan).
-const ASSEMBLY_ES = { 'Complete Genome': 'genoma completo', Chromosome: 'cromosomas', Scaffold: 'andamios', Contig: 'contigs' }
-const bases = (n) => (n >= 1e9 ? `${(n / 1e9).toLocaleString('es-MX', { maximumFractionDigits: 2 })} Gb`
-  : `${(n / 1e6).toLocaleString('es-MX', { maximumFractionDigits: 1 })} Mb`)
-// Cariotipo esquemático: una barra por cromosoma a escala del más largo, en el orden de NCBI.
-// Las barras son decorativas (aria-hidden); la lista desplegable dice lo mismo en texto.
-const KARYO_MAX = 60
-function Karyotype({ k }) {
-  const max = Math.max(...k.lengths)
-  const shown = k.names.slice(0, KARYO_MAX)
-  return (
-    <figure className="karyotype">
-      <div className="karyo-bars" aria-hidden="true">
-        {shown.map((n, i) => (
-          <span key={n + i} className="karyo-bar">
-            <span style={{ height: `${Math.max(2, (100 * k.lengths[i]) / max)}%` }} />
-            {shown.length <= 30 && <small>{n}</small>}
-          </span>
-        ))}
-      </div>
-      <figcaption>
-        {k.names.length} cromosomas en el ensamblado <a href={`https://www.ncbi.nlm.nih.gov/datasets/genome/${k.accession}/`} target="_blank" rel="noreferrer">{k.accession}</a>
-        {k.names.length > KARYO_MAX && `; se dibujan los primeros ${KARYO_MAX}`}.
-      </figcaption>
-      <details className="sp-names-other">
-        <summary>Largo de cada cromosoma</summary>
-        <ul>{k.names.map((n, i) => <li key={n + i}>{n} <span>{bases(k.lengths[i])}</span></li>)}</ul>
-      </details>
-    </figure>
-  )
-}
-
-function Genome({ g }) {
-  const rows = [
-    g.genome_size && ['Tamaño del genoma', bases(g.genome_size)],
-    g.chromosome_number && ['Cromosomas (2n)', g.chromosome_number],
-    g.haploid_number && ['Número haploide (n)', g.haploid_number],
-    g.assembly_level && ['Mejor ensamblado', `${ASSEMBLY_ES[g.assembly_level] || g.assembly_level}${g.assembly_span ? `, ${bases(g.assembly_span)}` : ''}`],
-  ].filter(Boolean)
-  if (!rows.length && !g.karyotype) return null
-  return (
-    <>
-      <h2 className="folio-h2">Genoma</h2>
-      {rows.length > 0 && <dl className="margin-stats">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-      {g.karyotype && <Karyotype k={g.karyotype} />}
-      <p className="margin-note">
-        Medidas directas de <a href="https://goat.genomehubs.org/" target="_blank" rel="noreferrer">GoaT</a>
-        {g.ncbi && <>; <a href={`https://www.ncbi.nlm.nih.gov/datasets/genome/?taxon=${g.ncbi}`} target="_blank" rel="noreferrer">ensamblados en NCBI</a></>}
-        {g.karyotype && '; cromosomas de NCBI Datasets'}.
-      </p>
-    </>
   )
 }
 
@@ -307,8 +254,6 @@ export default function SpeciesDetail({ speciesKey }) {
             <div><dt>Textos</dt><dd>{data.descriptions.filter((d) => d.type !== 'reference').length}</dd></div>
           </dl>
 
-          {data.genome && <Genome g={data.genome} />}
-
           {sounds.length > 0 && (
             <>
               <h2 className="folio-h2">Sonidos</h2>
@@ -358,6 +303,8 @@ export default function SpeciesDetail({ speciesKey }) {
       </div>
 
       {data.interactions?.length > 0 && <Interactions groups={data.interactions} />}
+
+      {data.genome && <GenomePlate g={data.genome} name={data.name} />}
 
       {rel.parent && <Kinship species={data} rel={rel} card={{
         key: data.key, name: data.name, rank: 'species', conservation: iucn, common_names: namesEs,
