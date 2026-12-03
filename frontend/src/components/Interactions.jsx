@@ -36,9 +36,13 @@ export default function Interactions({ groups }) {
           return (
             <details key={id} className="int-group" open={i === 0 && openFirst}>
               <summary>
-                <InteractionIcon type={g.type} />
+                <InteractionIcon type={g.type} out={g.out} />
                 <span className="int-label" id={id}>{(LABEL[g.type] || [g.type, g.type])[g.out ? 0 : 1]}</span>
                 <span className="int-count">{fmt(g.total)}</span>
+                {/* Llave: cerrada `}` hacia la derecha; abierta gira y abraza las fichas de abajo. */}
+                <svg className="int-brace" viewBox="-8 0 26 26" aria-hidden="true" focusable="false">
+                  <path d="M1,1 Q5,1 5,5 L5,9 Q5,13 9,13 Q5,13 5,17 L5,21 Q5,25 1,25" />
+                </svg>
               </summary>
               <ul className="cards" aria-labelledby={id}>
                 {g.items.map((x) => <TaxonCard key={x.key} child={x} note={records(x.records)} />)}
