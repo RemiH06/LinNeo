@@ -340,7 +340,9 @@ def ask(body: Question, request: Request):
     if PROD:
         try:
             who = access.allowed_email(request.headers.get("cf-access-jwt-assertion"))
-        except access.Denied:
+        except access.Denied as e:
+            # Solo el motivo (clase de error o "correo no permitido"): nunca el token ni el correo.
+            print(f"/ask rechazada: {e}", flush=True)
             raise HTTPException(403, "Solo con sesión autorizada") from None
     now = time.monotonic()
     recent = [t for t in _asked.get(who, []) if now - t < 3600]
