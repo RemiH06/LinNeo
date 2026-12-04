@@ -1,0 +1,74 @@
+# CI de LinNeo. Las pruebas corren en cada push y PR. Si pasan en un push a main, otro job (que no corre código
+# del proyecto) adelanta la rama `verde` a ese commit; Pixilate solo despliega lo que hay en `verde`
+# (cd.sh de 29.Bakery). Acciones solo de GitHub y fijadas por SHA, sin secretos.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      # El Neo4j desechable de las pruebas de la API (el `neo4j-test` de ops/compose.yml)
+      neo4j:
+        image: neo4j:5.26.33-community
+        env:
+          NEO4J_AUTH: none
+          NEO4J_server_memory_heap_max__size: 512M
+          NEO4J_server_memory_pagecache_size: 128M
+        ports:
+          - 7688:7687
+        options: >-
+          --health-cmd "bash -c ':> /dev/tcp/127.0.0.1/7687'"
+          --health-interval 5s --health-timeout 5s --health-retries 30 --health-start-period 20s
+    defaults:
+      run:
+        shell: bash  # con pipefail: el `tee` de abajo no esconde una falla
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Como en su Dockerfile: sin scripts de instalación
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements-dev.txt -r pipeline/requirements.txt
+      - run: python -m unittest discover -s tests
+        working-directory: pipeline
+      # Sin Neo4j, las pruebas de la API se saltan solas; aquí una saltada es una falla.
+      - run: |
+          python -m unittest discover -s tests 2>&1 | tee salida.txt
+          ! grep -q "skipped" salida.txt
+        working-directory: backend
+        env:
+          TEST_NEO4J_URI: bolt://localhost:7688
+
+  verde:
+    needs: pruebas
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Sin --force: si `verde` no es ancestro de este commit, el push falla en vez de reescribir la rama.
+      - run: git push origin "${GITHUB_SHA}:refs/heads/verde"

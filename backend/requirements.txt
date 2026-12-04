@@ -1,6 +1,29 @@
+# Todo fijo, también las dependencias de las dependencias: sin esto, una reconstrucción de la imagen baja lo más
+# nuevo de cada una (opentelemetry-api 1.46.0, que fastapi pide sin tope, rompió las pruebas de Proun con la misma
+# fastapi el 2026-12-04). Sacado de `pip freeze` del contenedor de la API en producción. Lo usan el Dockerfile y el CI.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.0
 fastapi==0.142.2
-uvicorn[standard]==0.30.6
+h11==0.16.0
+httptools==0.9.0
+idna==3.20
 neo4j==5.24.0
-python-dotenv==1.2.2
+opentelemetry-api==1.45.3
+pycparser==3.12
 pydantic==2.14.3
+pydantic_core==2.50.4
 PyJWT[crypto]==2.10.1
+python-dotenv==1.2.2
+pytz==2026.6
+PyYAML==6.0.4
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn[standard]==0.30.6
+uvloop==0.23.0; sys_platform != "win32"  # no existe en Windows (igual que en uvicorn[standard])
+watchfiles==1.3.0
+websockets==17.4
