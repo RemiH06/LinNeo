@@ -4,8 +4,8 @@
 #   ops/prod.sh up -d --build      ops/prod.sh ps      ops/prod.sh logs -f api
 #
 # Único puerto en el host: 127.0.0.1:8036 (Caddy). El túnel de 29.Bakery/publicacion
-# (red del host) lo publica en linneo.remlam.dev. Neo4j y la API no salen de la red
-# `interna`, que no tiene salida a internet.
+# (red del host) lo publica en linneo.remlam.dev. Neo4j no sale de la red `interna`, que no
+# tiene salida a internet; la API sale solo por `default` (llaves de Access) y a Wicker.
 #
 # El grafo llega de un volcado del de desarrollo (ops/dump.sh, ops/restore.sh): prod
 # nunca corre el import. Secretos en ops/.env (plantilla: ops/.env.example, chmod 600).
@@ -73,9 +73,11 @@ services:
     cpus: 2
     mem_limit: 512m
     pids_limit: 128
-    # `wicker` no es interna: le da a la API salida a la red, como a Senku. Necesaria para
-    # llegar a Wicker; la API no hace otras peticiones salientes.
-    networks: [interna, wicker]
+    # `wicker-linneo` es interna y solo la comparten Wicker y esta API: los servicios de externos
+    # (red `wicker`) ya no llegan a `api:8035`. Wicker la crea, así que su compose sube primero.
+    # `default` da la única salida a internet que la API necesita: las llaves públicas de Access
+    # (<equipo>.cloudflareaccess.com/cdn-cgi/access/certs, backend/app/access.py).
+    networks: [interna, wicker-linneo, default]
     depends_on:
       neo4j:
         condition: service_healthy
@@ -141,5 +143,5 @@ volumes:
 networks:
   interna:
     internal: true
-  wicker:
+  wicker-linneo:
     external: true
