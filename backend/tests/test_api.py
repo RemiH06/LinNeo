@@ -227,8 +227,8 @@ class ApiTest(unittest.TestCase):
                           for g in groups],
                          [("eats", True, 2, [50, MINOR]), ("eats", False, 1, [LEO])])
         leo = groups[1]["items"][0]
-        self.assertEqual((leo["rank"], leo["common_names"], leo["image"], leo["source"]),
-                         ("species", ["león", "lion"], f"https://img/{LEO}/0.jpg", "globi"))
+        self.assertEqual((leo["rank"], leo["common_names"], leo["image"], leo["source"], leo["quote"]),
+                         ("species", ["león", "lion"], f"https://img/{LEO}/0.jpg", "globi", None))
         self.assertEqual(self.get(f"/species/{LEO}")["interactions"][0]["items"][0]["key"], ONCA)
         self.assertEqual(self.get(f"/species/{ROBUR}")["interactions"][0]["type"], "pollinates")
 

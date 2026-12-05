@@ -280,7 +280,8 @@ INTERACTION_ORDER = ("eats", "pollinates", "visitsFlowersOf", "dispersesSeedsOf"
 def interactions(key, per_group=24):
     """Interacciones de un taxón (S8, RF-05) agrupadas por tipo y dirección.
 
-    `out` = el taxón es el sujeto ("come a"); si no, el objeto ("lo come"). Cada grupo trae
+    `out` = el taxón es el sujeto ("come a"); si no, el objeto ("lo come"). `source` es `globi`
+    o `llm` (S9: extraída de Wikipedia, con `quote`, la frase de donde salió). Cada grupo trae
     su total y a lo más `per_group` taxones, de más a menos registros: la abeja melífera
     tiene miles y la ficha no los necesita todos.
     """
@@ -294,7 +295,7 @@ def interactions(key, per_group=24):
                collect({{key: o.taxonID, name: o.name, rank: o.rank,
                         common_names: o.commonNames, langs: o.commonNamesLanguages,
                         image: {_f(FIRST_IMAGE, 'o')}, records: r.records, refs: r.refs,
-                        source: r.source}}) AS items
+                        source: r.source, quote: r.quote}}) AS items
     """, key=key, lim=per_group)
     order = {t: i for i, t in enumerate(INTERACTION_ORDER)}
     rows.sort(key=lambda g: (order.get(g["type"], len(order)), not g["out"]))

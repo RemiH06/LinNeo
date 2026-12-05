@@ -314,22 +314,99 @@ def interactions(con):
             SELECT t.taxonID FROM read_parquet('{TAXA.as_posix()}') t JOIN c ON t.parentID = c.taxonID
         ) SELECT taxonID FROM c
     """)
-    copy(con, f"""
-        SELECT s.taxonID AS ":START_ID(Taxon)", o.taxonID AS ":END_ID(Taxon)", p.type,
-               sum(p.records) AS "records:long", sum(p.refs) AS "refs:long",
-               sum(p.datasets) AS "datasets:long", 'globi' AS source, 'INTERACTS' AS ":TYPE"
-        FROM read_parquet('{(DATA / 'globi' / 'pairs.parquet').as_posix()}') p
-        JOIN globi_nodes s ON s.key = p.subject
-        JOIN globi_nodes o ON o.key = p.object
-        WHERE s.taxonID <> o.taxonID
-          AND NOT (p.type IN ('parasiteOf', 'pathogenOf')
-                   AND s.taxonID IN (SELECT taxonID FROM chordata)
-                   AND o.taxonID NOT IN (SELECT taxonID FROM chordata)
-                   AND o.taxonID IN (SELECT taxonID FROM read_parquet('{TAXA.as_posix()}')
-                                     WHERE kingdom IN ('Viruses', 'Bacteria', 'Archaea', 'Fungi',
-                                                       'Protozoa', 'Chromista', 'Plantae')))
-        GROUP BY s.taxonID, o.taxonID, p.type
+    con.execute(f"""
+        CREATE TEMP TABLE globi_edges AS
+        WITH e AS (
+            SELECT ns.taxonID AS s, no.taxonID AS o, p.type,
+                   sum(p.records) AS records, sum(p.refs) AS refs, sum(p.datasets) AS datasets
+            FROM read_parquet('{(DATA / 'globi' / 'pairs.parquet').as_posix()}') p
+            JOIN globi_nodes ns ON ns.key = p.subject
+            JOIN globi_nodes no ON no.key = p.object
+            WHERE ns.taxonID <> no.taxonID
+            GROUP BY ns.taxonID, no.taxonID, p.type
+        )
+        SELECT * FROM e WHERE NOT ({WRONG_WAY_PARASITE})
+    """)
+    copy(con, """
+        SELECT s AS ":START_ID(Taxon)", o AS ":END_ID(Taxon)", type, records AS "records:long",
+               refs AS "refs:long", datasets AS "datasets:long", 'globi' AS source,
+               'INTERACTS' AS ":TYPE"
+        FROM globi_edges
     """, "rel_interacts_globi")
+    interactions_llm(con)
+
+
+# Un vertebrado no parasita ni enferma a un microbio, hongo o planta (columnas s, o y type).
+WRONG_WAY_PARASITE = f"""type IN ('parasiteOf', 'pathogenOf')
+    AND s IN (SELECT taxonID FROM chordata) AND o NOT IN (SELECT taxonID FROM chordata)
+    AND o IN (SELECT taxonID FROM read_parquet('{TAXA.as_posix()}')
+              WHERE kingdom IN ('Viruses', 'Bacteria', 'Archaea', 'Fungi', 'Protozoa',
+                                'Chromista', 'Plantae'))"""
+
+
+def interactions_llm(con):
+    """Interacciones extraídas por el LLM de Wikipedia en inglés (S9, RF-06; 93.5 % de precisión
+    en 139 tríos etiquetados, 90.4 % en los publicables).
+
+    Cada extremo se casa por nombre: la especie del texto, o un nombre de especie o género sin
+    homónimos, o un sinónimo sin homónimos cuyo aceptado es nodo (lo mismo que midió
+    `extract_sample.py medir`). Lo que GloBI ya trae no se repite, y `hasHost` cede ante
+    `parasiteOf` en el mismo par. `records` = textos que lo dicen; `quote` = una de sus citas.
+    """
+    lote = DATA / "llm" / "lote-principal-v2.jsonl"
+    if not lote.exists():
+        print("sin extracción del LLM: no hay rel_interacts_llm")
+        return
+    con.execute(f"""
+        CREATE TEMP TABLE llm_names AS
+        WITH nodes AS (
+            SELECT lower(name) AS name, any_value(taxonID) AS taxonID
+            FROM read_parquet('{TAXA.as_posix()}') WHERE rank IN ('species', 'genus')
+            GROUP BY lower(name) HAVING count(*) = 1
+        ), syn AS (
+            SELECT lower(y.name) AS name, any_value(y.acceptedID) AS taxonID
+            FROM read_parquet('{SYNONYMS.as_posix()}') y
+            JOIN read_parquet('{TAXA.as_posix()}') t ON t.taxonID = y.acceptedID
+            WHERE t.rank IN ('species', 'genus')
+            GROUP BY lower(y.name) HAVING count(DISTINCT y.acceptedID) = 1
+        )
+        SELECT * FROM nodes
+        UNION ALL SELECT * FROM syn WHERE name NOT IN (SELECT name FROM nodes)
+    """)
+    con.execute(f"""
+        CREATE TEMP TABLE llm_edges AS
+        WITH trios AS (
+            SELECT l.taxonID AS page, lower(l.name) AS page_name,
+                   lower(trim(x.subject)) AS subj, x.type, lower(trim(x.object)) AS obj, x.quote
+            FROM (SELECT taxonID, name, unnest(interactions) AS x
+                  FROM read_json('{lote.as_posix()}', format = 'newline_delimited',
+                                 columns = {{taxonID: 'BIGINT', name: 'VARCHAR',
+                                            interactions: 'STRUCT(subject VARCHAR, type VARCHAR,
+                                                          object VARCHAR, quote VARCHAR)[]'}})) l
+        ), resolved AS (
+            SELECT t.page, t.type, t.quote,
+                   CASE WHEN t.subj = t.page_name THEN t.page ELSE ns.taxonID END AS s,
+                   CASE WHEN t.obj = t.page_name THEN t.page ELSE no.taxonID END AS o
+            FROM trios t
+            LEFT JOIN llm_names ns ON ns.name = t.subj
+            LEFT JOIN llm_names no ON no.name = t.obj
+        )
+        SELECT s, o, type, count(DISTINCT page) AS records,
+               replace(min(quote), chr(10), ' ') AS quote
+        FROM resolved
+        WHERE s IS NOT NULL AND o IS NOT NULL AND s <> o
+        GROUP BY s, o, type
+    """)
+    copy(con, f"""
+        SELECT s AS ":START_ID(Taxon)", o AS ":END_ID(Taxon)", type, records AS "records:long",
+               'llm' AS source, 'principal (prompt v2)' AS model, quote, 'INTERACTS' AS ":TYPE"
+        FROM llm_edges e
+        WHERE NOT ({WRONG_WAY_PARASITE})
+          AND NOT EXISTS (SELECT 1 FROM globi_edges g WHERE g.s = e.s AND g.o = e.o
+                          AND g.type = e.type)
+          AND NOT (type = 'hasHost' AND EXISTS (SELECT 1 FROM llm_edges p WHERE p.s = e.s
+                   AND p.o = e.o AND p.type = 'parasiteOf'))
+    """, "rel_interacts_llm")
 
 
 def main():

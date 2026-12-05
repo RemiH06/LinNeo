@@ -11,7 +11,7 @@
 ██║     ██║██║╚██╗██║██║╚██╗██║██╔══╝  ██║   ██║
 ███████╗██║██║ ╚████║██║ ╚████║███████╗╚██████╔╝
 ╚══════╝╚═╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚══════╝ ╚═════╝
-        by RemLam (@RemiH06)        version 2.12
+        by RemLam (@RemiH06)        version 2.13
 ```
 
 [![Maintained](https://img.shields.io/badge/Maintained%3F-yes-green.svg?style=for-the-badge)](https://linneo.remlam.dev)
@@ -92,6 +92,8 @@ the [docs](https://linneo.remlam.dev/docs/#ops).
 - Sources matched by id first and by unique name second; ambiguous names are rejected and logged, never guessed.
 - Distribution from real records: species × country counts from a GBIF SQL download, split into observations, specimens, iNaturalist and eBird, and native or introduced status for plants from Kew's WCVP.
 - Species interactions from GloBI (who eats, pollinates, parasitizes or hosts whom), 2.5 million links matched to the tree.
+- Interactions read from English Wikipedia summaries by a local language model (8,300 links, about 9 in 10 right in hand-checked samples), each shown with the sentence it came from.
+- Private question answering over the graph (behind Cloudflare Access), answering only from graph data and citing species pages.
 - Genome data from GoaT and NCBI Datasets: genome size, chromosome number, best assembly and a schematic karyotype.
 - Plates grouped by rank under a brace, with filters kept in the URL; species pages with lineage, texts, plates, recordings with sonogram, range map and a kinship graph.
 - Home graph in 2D or 3D (Three.js, loaded only on demand), species of the day and random species weighted to be uniform over the subtree.
@@ -104,8 +106,7 @@ the [docs](https://linneo.remlam.dev/docs/#ops).
 
 ## Future Features
 
-- Interactions extracted from species descriptions with a local language model, published only if a hand-labelled sample shows at least 80 % precision.
-- Private question answering over the graph, with every answer citing species pages.
+None planned right now: version 2 is complete.
 
 ## Autoría
 

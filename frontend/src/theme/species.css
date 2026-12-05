@@ -118,10 +118,13 @@
   font-variant-numeric: tabular-nums lining-nums; }
 .int-group > .cards { padding: 4px 0 6px 58px; }
 .int-group > .kin-more { padding-left: 58px; margin-bottom: 14px; }
+.int-quotes { padding-left: 58px; margin: 12px 0 16px; font-size: var(--fs-small); color: var(--ink2); }
+.int-quotes p { margin: 0 0 6px; }
+.int-quotes blockquote { margin: 0 0 8px; padding-left: 12px; border-left: 1px solid var(--rule); font-style: italic; }
 @media (max-width: 560px) {
   .int-group > summary { gap: 10px; }
   .int-label { font-size: 18px; }
-  .int-group > .cards, .int-group > .kin-more { padding-left: 0; }
+  .int-group > .cards, .int-group > .kin-more, .int-quotes { padding-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .int-brace { transition: none; } }
 

@@ -57,7 +57,7 @@ const DATA = [
   },
   {
     name: 'Wikipedia',
-    what: 'Los resúmenes en español e inglés de cada ficha; cada texto enlaza a su artículo.',
+    what: 'Los resúmenes en español e inglés de cada ficha; cada texto enlaza a su artículo. De los resúmenes en inglés salen también unas 8,300 interacciones que leyó un modelo de lenguaje local; cada una muestra la frase de origen.',
     license: 'CC BY-SA 4.0',
     url: 'https://www.wikipedia.org/',
   },

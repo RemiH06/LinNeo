@@ -20,6 +20,10 @@ const LABEL = {
 }
 const fmt = (n) => (n ?? 0).toLocaleString('es-MX')
 const records = (n) => `${fmt(n)} ${n === 1 ? 'registro' : 'registros'}`
+// Lo extraído por el modelo (S9, RF-06) no tiene registros: la ficha dice de dónde salió y las
+// frases van una vez al pie del grupo (una frase con diez plantas daba diez fichas con la misma cita).
+const note = (x) => x.source === 'llm' ? 'Extraído automáticamente de Wikipedia' : records(x.records)
+const quotes = (items) => [...new Set(items.filter((x) => x.source === 'llm' && x.quote).map((x) => x.quote))]
 
 // En pantallas angostas todos empiezan cerrados: abierto, el primero (24 fichas en una columna)
 // tapaba la lista de relaciones. En escritorio el primero viene abierto.
@@ -27,6 +31,7 @@ const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-widt
 
 export default function Interactions({ groups }) {
   const openFirst = wide()
+  const llm = groups.some((g) => g.items.some((x) => x.source === 'llm'))
   return (
     <section className="interactions" aria-labelledby="interacciones">
       <h2 id="interacciones" className="folio-h2">Interacciones</h2>
@@ -45,8 +50,14 @@ export default function Interactions({ groups }) {
                 </svg>
               </summary>
               <ul className="cards" aria-labelledby={id}>
-                {g.items.map((x) => <TaxonCard key={x.key} child={x} note={records(x.records)} />)}
+                {g.items.map((x) => <TaxonCard key={x.key} child={x} note={note(x)} />)}
               </ul>
+              {quotes(g.items).length > 0 && (
+                <div className="int-quotes">
+                  <p>{quotes(g.items).length === 1 ? 'Frase de origen' : 'Frases de origen'} (Wikipedia en inglés):</p>
+                  {quotes(g.items).map((q) => <blockquote key={q} lang="en">{q}</blockquote>)}
+                </div>
+              )}
               {g.total > g.items.length && (
                 <p className="kin-more">Y otros {fmt(g.total - g.items.length)}; aquí van los de más registros.</p>
               )}
@@ -58,6 +69,7 @@ export default function Interactions({ groups }) {
         Registros de <a href="https://www.globalbioticinteractions.org/" target="_blank" rel="noreferrer">GloBI</a> (Global
         Biotic Interactions), que reúne estudios, colecciones y observaciones. Un registro es una observación o cita, no una
         medida de qué tan común es la interacción.
+        {llm && ' Las fichas marcadas “extraído automáticamente” las leyó un modelo de lenguaje en artículos de Wikipedia; en muestras revisadas a mano acertó en 9 de cada 10, así que al pie de cada grupo va la frase de donde salieron.'}
       </p>
     </section>
   )

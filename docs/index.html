@@ -25,7 +25,7 @@
 <p class="lead">LinNeo turns the GBIF Backbone Taxonomy into a graph you can walk: 2.6 million species,
 each under its full lineage, with photographs, recordings, texts and the countries where it has
 been recorded. This page describes how the data is built, how it is stored and how the site reads it.
-It covers version 2 (API 2.12, December 2026).</p>
+It covers version 2 (API 2.13, December 2026).</p>
 
 <nav class="toc" aria-label="Contents">
   <a href="#overview">Overview</a>
@@ -91,7 +91,7 @@ complete list, with licenses, citations and DOIs, is on the
   <tr><td>GoaT, Genomes on a Tree</td><td>Genome size, chromosome number (2n and n), best assembly; direct measurements only</td><td>NCBI taxid through Wikidata (P685 to P846), then unique name</td></tr>
   <tr><td>NCBI Datasets</td><td>Length of each chromosome of the reference assembly (karyotype)</td><td>Same as GoaT</td></tr>
   <tr><td>Wikidata</td><td>Bridge to Wikipedia (property P846), to NCBI (P685) and common names</td><td>GBIF id on the item</td></tr>
-  <tr><td>Wikipedia (es, en)</td><td>Summaries</td><td>Through the Wikidata bridge</td></tr>
+  <tr><td>Wikipedia (es, en)</td><td>Summaries; from the English ones, also about 8,300 interactions read by a local language model (see <a href="#llm">below</a>)</td><td>Through the Wikidata bridge</td></tr>
   <tr><td>Wikimedia Commons</td><td>Photographs and illustrations</td><td>Article title</td></tr>
   <tr><td>xeno-canto</td><td>Recordings</td><td>Scientific name</td></tr>
   <tr><td>POWO, FishBase</td><td>Growth habit, fish habitat texts</td><td>Scientific name within the kingdom</td></tr>
@@ -107,10 +107,32 @@ re-running a stage after a crash continues or overwrites. <code>bash ops/build.s
   <tr><td><code>02_wikidata_ids.py</code></td><td>The Wikidata bridge: GBIF id to item, to the Spanish and English articles and to the NCBI taxid.</td></tr>
   <tr><td><code>fetchers/</code></td><td>One script per external source. Resumable; they keep their own progress files.</td></tr>
   <tr><td><code>03_enrich.py</code></td><td>Matches each source to a node and writes <code>v2/enriched/*.parquet</code>; whatever does not match goes to <code>rejects.parquet</code> with its reason.</td></tr>
+  <tr><td><code>llm/extract_sample.py</code></td><td>Interactions read from English Wikipedia summaries by a local model (<a href="#llm">below</a>): sample, extraction, measurement and the batch run. <code>llm/etiquetar.py</code> is the local page used to label extracted triples by hand.</td></tr>
   <tr><td><code>04_export.py</code></td><td>Collapses duplicates, computes aggregates per taxon and writes gzipped CSV for the import.</td></tr>
   <tr><td><code>ops/import.sh</code></td><td><code>neo4j-admin database import full</code>, then <code>ops/schema.cypher</code>. About one minute.</td></tr>
   <tr><td><code>05_check_graph.py</code></td><td>Checks the loaded graph: one parent per node, everything reachable from Biota, counts per rank, and known ranges (jaguar in the Americas, robin in the Old World, oak native in Germany), interactions (the jaguar eats some species, the honey bee pollinates plants) and chromosome numbers (human 46, <i>Arabidopsis</i> 10).</td></tr>
 </table></div>
+<h3 id="llm">Interactions read by a language model</h3>
+<p>GloBI covers studies and collections; many Wikipedia summaries state interactions that no dataset
+records ("the larvae feed on <i>Cinnamomum zeylanicum</i>"). A local model (the <code>principal</code>
+model of the homelab, through its own key on the Wicker gateway, at the lowest priority) reads each
+English summary that mentions feeding, hosts, parasites, pollination and similar words (30,572 of
+386,089 species) and returns triples (subject, type, object) as JSON with a fixed schema, each with
+the sentence it came from. Nothing is generated when someone visits: the run happened once, offline.</p>
+<ul>
+  <li><b>Checked in code.</b> A triple is kept only if its sentence appears verbatim in the summary and
+    both organisms are written in it (or are the species of the page). Both ends are then matched to a
+    species or genus by unique name or synonym; broad groups ("insects", "grasses") do not match and
+    are dropped. Links GloBI already has are not repeated, and <code>hasHost</code> yields to
+    <code>parasiteOf</code> for the same pair.</li>
+  <li><b>Measured before publishing.</b> The rule was 80 % precision on a hand-labelled sample. Animals:
+    130 of 139 triples correct (93.5 %), 75 of 83 among those that become links (90.4 %). Fungi,
+    plants, bacteria and chromists: 71 of 80 (about 89 %). The usual error is direction when the page's
+    species is the passive one (a plant "pollinating" its bee).</li>
+  <li><b>Shown as such.</b> These links carry <code>source: 'llm'</code>, the model and the sentence;
+    the species page says "Extraído automáticamente de Wikipedia" instead of a record count and lists
+    the source sentences once under each group (one sentence often names ten plants).</li>
+</ul>
 <h3>Matching</h3>
 <p><code>pipeline/match.py</code> tries, in order: the GBIF id (direct or through a synonym), the name
 of exactly one node, and the name of exactly one synonym. An ambiguous name is discarded, never
@@ -129,7 +151,7 @@ every species with a kingdom, and counts per rank against the backbone.</p>
   <tr><td><code>-[:HAS_DESCRIPTION]-&gt;(:Description)</code></td><td><code>text</code>, <code>lang</code>, <code>type</code> (summary, description, reference, type_specimen…), source</td></tr>
   <tr><td><code>-[:HAS_MEDIA]-&gt;(:Media)</code></td><td><code>media_type</code> (image, sound), <code>url</code>, <code>creator</code>, <code>license</code>, source; recordings add <code>preview</code> and <code>duration</code></td></tr>
   <tr><td><code>-[:FOUND_IN]-&gt;(:Country)</code></td><td><code>records</code>, <code>observations</code>, <code>specimens</code>, <code>inaturalist</code>, <code>ebird</code>, <code>status</code> (native or introduced, plants only)</td></tr>
-  <tr><td><code>(:Taxon)-[:INTERACTS]-&gt;(:Taxon)</code></td><td><code>type</code> (eats, pollinates, visitsFlowersOf, dispersesSeedsOf, parasiteOf, pathogenOf, vectorOf, hasHost, mycorrhizaOf, epiphyteOf, mutualistOf, symbiontOf), <code>records</code>, <code>refs</code>, <code>datasets</code>, <code>source</code>. One direction per type: "A eatenBy B" is stored as B eats A. Species and genera only.</td></tr>
+  <tr><td><code>(:Taxon)-[:INTERACTS]-&gt;(:Taxon)</code></td><td><code>type</code> (eats, pollinates, visitsFlowersOf, dispersesSeedsOf, parasiteOf, pathogenOf, vectorOf, hasHost, mycorrhizaOf, epiphyteOf, mutualistOf, symbiontOf), <code>records</code>, <code>refs</code>, <code>datasets</code>, <code>source</code> (<code>globi</code> or <code>llm</code>); links from the model also carry <code>model</code> and <code>quote</code>, and their <code>records</code> counts the summaries that state them. One direction per type: "A eatenBy B" is stored as B eats A. Species and genera only.</td></tr>
   <tr><td><code>(:Country)-[:PART_OF]-&gt;(:Continent)</code></td><td>Countries carry <code>kingdoms[]</code> and <code>kingdomCounts[]</code>, precomputed</td></tr>
 </table></div>
 <p>Indexes: unique <code>taxonID</code> and country key; a full-text index over name, synonyms and common
@@ -147,7 +169,7 @@ Everything is public except <code>/ask</code>.</p>
   <tr><td><code>/stats</code></td><td>Totals of the graph</td></tr>
   <tr><td><code>/search?q=</code></td><td>Taxa by scientific name, synonym or common name; exact matches first</td></tr>
   <tr><td><code>/search/clades[/{rank}]?q=&amp;mode=</code></td><td>Substring search inside a rank, grouped by kingdom</td></tr>
-  <tr><td><code>/species/{key}</code></td><td>Full species page: lineage, names, texts, media, distribution, relatives, interactions (grouped by type and direction, up to 24 per group by records) and genome</td></tr>
+  <tr><td><code>/species/{key}</code></td><td>Full species page: lineage, names, texts, media, distribution, relatives, interactions (grouped by type and direction, up to 24 per group by records; each with its <code>source</code> and, for extracted ones, the <code>quote</code>) and genome</td></tr>
   <tr><td><code>/taxon/{key}</code></td><td>A higher taxon with its direct children (paginated) and aggregates</td></tr>
   <tr><td><code>/taxon/{key}/gallery</code>, <code>/sounds</code>, <code>/infographic</code></td><td>Species with an image, the sound tree, the poster data</td></tr>
   <tr><td><code>/graph</code>, <code>/graph/{key}</code></td><td>Home graph and a graph centered on a taxon</td></tr>
@@ -231,6 +253,7 @@ ops/prod.sh up -d</code></pre>
   <li>About 8 % of the species names in the occurrence download do not exist in the 2023 backbone and are left out.</li>
   <li>Articles of monotypic taxa may land on the genus or on the species, depending on the Wikidata item.</li>
   <li>Interactions mean "someone recorded this", not how common it is. GloBI mixes studies, collections and citizen observations; about 17 % of its names are not in the 2023 backbone. One dataset (bmpo) stores parasite links backwards and is flipped, as is any row with a vertebrate parasitizing a non-vertebrate.</li>
+  <li>Interactions read by the model are right about 9 times in 10, not always: a wrong direction can slip through. Each one shows its sentence so a reader can check it. 76 summaries with many interactions were cut off by the model's output limit and gave nothing.</li>
   <li>Genome values are GoaT's direct measurements only; GoaT also estimates from relatives, and those estimates are left out (the jaguar has no direct genome size).</li>
   <li>AmphibiaWeb is not included: its data needs explicit permission.</li>
 </ul>

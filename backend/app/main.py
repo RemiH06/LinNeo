@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 
 from . import access, db, queries, rag, share
 
-API_VERSION = "2.12.0"
+API_VERSION = "2.13.0"
 PROD = os.getenv("LINNEO_ENV") != "dev"
 # En prod el front y la API comparten origen; CORS solo hace falta en desarrollo.
 CORS_ORIGINS = [o for o in os.getenv("CORS_ORIGINS", "http://localhost:5135").split(",") if o]

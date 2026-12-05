@@ -56,9 +56,11 @@ def main():
     })
     # S8: interacciones de GloBI y genoma de GoaT. Abeja 1341976, humano 2436436,
     # Arabidopsis 3052436 (taxonID del backbone).
-    interacts = duckdb.sql(
-        f"SELECT count(*) FROM read_csv('{(IMPORT_DIR / 'rel_interacts_globi.csv.gz').as_posix()}')"
-    ).fetchall()[0][0]
+    # GloBI y, si ya se exportó, lo extraído por el LLM (S9).
+    interacts = sum(
+        duckdb.sql(f"SELECT count(*) FROM read_csv('{f.as_posix()}')").fetchall()[0][0]
+        for f in (IMPORT_DIR / "rel_interacts_globi.csv.gz", IMPORT_DIR / "rel_interacts_llm.csv.gz")
+        if f.exists())
     checks.update({
         "INTERACTS": ("MATCH ()-[r:INTERACTS]->() RETURN count(r)", interacts),
         "jaguar come a alguna especie": (
@@ -67,6 +69,9 @@ def main():
         "abeja poliniza alguna planta": (
             "MATCH (:Taxon {taxonID: 1341976})-[:INTERACTS {type: 'pollinates'}]->(p) "
             "WHERE p.kingdom = 'Plantae' RETURN count(*) > 0", True),
+        "toda arista del LLM trae su cita": (
+            "MATCH ()-[r:INTERACTS {source: 'llm'}]->() WHERE r.quote IS NULL OR r.quote = '' "
+            "RETURN count(r)", 0),
         "ninguna interacción consigo misma": (
             "MATCH (t)-[r:INTERACTS]->(t) RETURN count(r)", 0),
         "humano 2n = 46": ("MATCH (t:Taxon {taxonID: 2436436}) RETURN t.chromosomeNumber", 46),
