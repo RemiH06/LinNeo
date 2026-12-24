@@ -1,8 +1,8 @@
-[![Made with Python](https://forthebadge.com/images/badges/made-with-python.svg)](https://github.com/RemiH06/LinNeo)
+[![Made with Python](https://raw.githubusercontent.com/RemiH06/ReadMyWidgets/main/badges/made-with-python.svg)](https://github.com/RemiH06/LinNeo)
 [![Neo4j](https://img.shields.io/badge/-Neo4j-008CC1?style=for-the-badge&logo=neo4j&logoColor=white)](https://neo4j.com)
 [![React](https://img.shields.io/badge/-React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev)
 [![Data-GBIF](https://img.shields.io/badge/Data-GBIF-4CAF50?style=for-the-badge)](https://www.gbif.org)
-[![Uses Git](https://forthebadge.com/images/badges/uses-git.svg)](https://github.com/RemiH06/LinNeo)
+[![Uses Git](https://raw.githubusercontent.com/RemiH06/ReadMyWidgets/main/badges/uses-git.svg)](https://github.com/RemiH06/LinNeo)
 
 ```ascii
 ██╗     ██╗███╗   ██╗███╗   ██╗███████╗ ██████╗
